@@ -1,0 +1,110 @@
+# Finviz Tool — 데이터 출처와 재생성 방법
+
+화면은 `index.html` 한 파일로 동작하고(외부 라이브러리·CDN 없음), 데이터는 두 갈래로 들어옵니다.
+
+1. **내장 5개 기업** — 아래 SEC 공시와 야후 파이낸스에서 뽑아 `index.html` 안에 넣어 둔 값. `file://` 로 열어도 바로 보입니다.
+2. **미국 전 상장사 실시간 조회** — `server.py` 가 SEC·야후에서 직접 받아 계산합니다. `run.bat` / `run.sh` 로 실행.
+
+---
+
+## 1. 서버 모드 (`server.py`)
+
+### API
+
+| 경로 | 설명 |
+|---|---|
+| `GET /api/tickers?q=...&limit=12` | SEC `company_tickers.json` 기반 미국 상장사 티커·회사명 검색 (24시간 캐시) |
+| `GET /api/company/{ticker}` | 5개년 연간 실적 + 분기 TTM 밸류에이션 + 주가 (15분 캐시) |
+| `GET /api/company/{ticker}?refresh=1` | 캐시를 무시하고 다시 조회 |
+| `GET /api/health` | 서버 상태·상장사 수 |
+
+### 캐시 (`cache/`)
+
+| 파일 | TTL |
+|---|---|
+| `company_tickers.json` | 24시간 |
+| `facts/CIK##########.json.gz` (companyfacts 원본) | 12시간 |
+| `sub/CIK##########.json.gz` (업종·결산월·거래소) | 7일 |
+| `company/{TICKER}.json.gz` (완성된 조회 결과) | 15분 |
+| `fx/{CUR}.json.gz` (환율) | 6시간 |
+
+### 5개년 연간 재무
+
+- 원천: SEC `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`
+- 결산일 탐지: 다음 태그들의 1년(340~380일) 구간 값을 모아 결산일 후보를 만들고 최근 5개 사용
+  `EarningsPerShareDiluted` `RevenueFromContractWithCustomerExcludingAssessedTax` `Revenues`
+  `NetIncomeLoss` `NetCashProvidedByUsedInOperatingActivities` `OperatingIncomeLoss`
+- 같은 기간을 여러 공시가 보고하면 **가장 최근 제출(filed)** 값을 사용(정정·비교표 반영)
+- 태그 폴백 체인(앞에서부터 값이 있는 것):
+
+| 항목 | us-gaap |
+|---|---|
+| 매출 | `RevenueFromContractWithCustomerExcludingAssessedTax` → `…IncludingAssessedTax` → `Revenues` → `SalesRevenueNet` → `RevenuesNetOfInterestExpense` → `InterestAndDividendIncomeOperating` … |
+| 매출원가 | `CostOfRevenue` → `CostOfGoodsAndServicesSold` → `CostOfGoodsSold` → `CostOfServices` |
+| 매출총이익 | `GrossProfit` (없으면 매출−매출원가) |
+| R&D / S&M / G&A | `ResearchAndDevelopmentExpense` / `SellingAndMarketingExpense`·`MarketingExpense` / `GeneralAndAdministrativeExpense` (없으면 `SellingGeneralAndAdministrativeExpense`) |
+| 영업이익 | `OperatingIncomeLoss` (없으면 세전이익 → 순이익+법인세) |
+| 세전이익 / 법인세 / 순이익 | `IncomeLossFromContinuingOperationsBeforeIncomeTaxes…` / `IncomeTaxExpenseBenefit` / `NetIncomeLoss` |
+| OCF / CapEx | `NetCashProvidedByUsedInOperatingActivities` / `PaymentsToAcquirePropertyPlantAndEquipment` 외 |
+| 희석 EPS / 희석주식수 | `EarningsPerShareDiluted` / `WeightedAverageNumberOfDilutedSharesOutstanding` |
+
+- **IFRS 기업**(20-F/40-F, 예: TSM)은 `ifrs-full` 태그로 자동 전환:
+  `Revenue` `CostOfSales` `ProfitLossFromOperatingActivities` `ProfitLossBeforeTax` `ProfitLoss`
+  `CashFlowsFromUsedInOperatingActivities` `PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities` 등
+- **통화**: 공시 통화가 USD가 아니면(예: ASML EUR, NVO DKK) `{CUR}USD=X` 현재 환율로 환산해 달러로 표시하고 화면에 안내 문구를 띄웁니다.
+- **액면분할**: 야후 `events=split` 의 분할 내역을 받아, 해당 값의 **공시일 이후** 발생한 분할만큼 과거 EPS·주당매출·주식수를 현재 기준으로 환산합니다(중복 조정 방지).
+
+### 분기 TTM
+
+`TTM = 직전 회계연도 합계 + 당해 YTD − 전년 동기 YTD` (같은 기간 길이끼리 비교, ±12일 허용)
+- YTD 값은 10-Q/10-K 원장에서 (시작일, 종료일) 단위로 모으고 가장 최근 공시를 사용
+- 공시일(`filed`)부터 계단식으로 적용 → 1년 일봉 차트의 그 시점 PER·PSR
+- EPS 태그가 없는 기업은 `순이익 TTM ÷ 희석주식수 TTM` 으로 대체
+
+### 주가
+
+- 5년 주봉: `https://query1.finance.yahoo.com/v8/finance/chart/{t}?range=5y&interval=1wk&events=split`
+- 1년 일봉: 같은 API `range=1y&interval=1d`
+- 실패하면 `query2` 로 자동 재시도
+
+---
+
+## 2. 내장 5개 기업
+
+| 티커 | 회사 | 회계연도 | 사용한 10-K |
+|---|---|---|---|
+| GOOGL | Alphabet Inc. | 12월 결산 2021~2025 | FY2025(2026-02-05 제출, 0001652044-26-000018), 부문 매출 2021~2022는 FY2023 10-K(0001652044-24-000022) |
+| META | Meta Platforms, Inc. | 12월 결산 2021~2025 | FY2025(2026-01-29, 0001628280-26-003942), FY2024(0001326801-25-000017), FY2023(0001326801-24-000012) |
+| MSFT | Microsoft Corp. | 6월 결산 FY22~FY26 | FY2026(2026-07-29, 0001193125-26-323660), FY2024(0000950170-24-087843) |
+| MO | Altria Group, Inc. | 12월 결산 2021~2025 | FY2025(2026-02-25, 0000764180-26-000017), FY2023(0000764180-24-000018) |
+| LHX | L3Harris Technologies | 12월 말 52/53주 결산 2021~2025 | FY2025(2026-02-12, 0000202058-26-000015), FY2022(0000202058-23-000014) |
+
+- 재무 수치: SEC `companyfacts`(XBRL) 10-K 연결 값 + 10-K 주석 표(부문 매출).
+- 서버 모드에서는 이 5개 기업의 **부문 매출·주석 보강값은 내장값을 그대로** 쓰고, 주가와 PER·PSR만 최신 주가로 다시 계산합니다.
+
+## 3. 계산 정의
+
+- **FCF** = OCF − CapEx(유형자산 취득). META는 회사 정의(OCF − 순CapEx − 금융리스 원금 상환)를 추가로 표시.
+- **FCF 비율** = FCF / 매출.
+- **3년 CAGR** = (최근 회계연도 ÷ 3년 전 회계연도)^(1/3) − 1. FCF 비율은 %p 차이.
+- **5년 PER/PSR** = 주봉 종가 ÷ 연간 EPS·주당매출(회계연도 말 기준 선형보간).
+- **1년 PER/PSR** = 일봉 종가 ÷ 분기 TTM EPS·주당매출(공시일부터 계단식 적용).
+- **GOOGL 투자평가이익 제외 PER** = TTM EPS − (2026년 상반기 평가이익 $135.7B × (1−법인세 27%)) ÷ 희석주식수.
+- **생키**: 부문 매출이 공시되면 부문→매출→매출총이익→영업이익→순이익. 부문 매출이 없으면(단일 총매출) 열을 하나 줄여 `총매출 → 매출총이익 → 영업이익 → 순이익` 으로 이어 붙입니다. 매출원가 미공시 금융업 등은 매출총이익=영업이익으로 표시하고 각주에 명시.
+
+## 4. 재생성 (내장 데이터)
+
+```
+python3 build/make_site_data.py          # build/*.json → build/site_data.json
+python3 -c "d=open('build/site_data.json').read(); t=open('build/index.template.html').read(); open('index.html','w').write(t.replace('__DATA__',d))"
+```
+
+원시 SEC 덤프(`build/sec/*.json`, 15MB)는 정리했으므로 다시 만들려면 `build/build_core.py`·`build/build_val.py` 상단의 경로대로 `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`과 `https://query1.finance.yahoo.com/v8/finance/chart/{티커}?range=5y&interval=1wk`(및 `range=1y&interval=1d`)을 다시 받아 두면 됩니다.
+
+## 5. 검증
+
+- `python3 build/audit.py` — 내장 5개 티커 × 4개 탭 × 연도 5개 × 밸류에이션 2모드를 1280×720·390×844에서 순회하며 JS 에러, 가로 스크롤, SVG 텍스트 겹침 검사. **결과 0건**
+- `python3 build/test_interact.py` — 티커/탭/연도 전환, PNG 다운로드, 검색, CSV 가져오기까지 점검(`file://` 모드). **에러 0**
+- `python3 build/prewarm.py NVDA AAPL KO` — 서버 캐시 예열(브라우저 없이 API 경로 검증)
+- `python3 build/live_check.py` — 로컬 서버 + 헤드리스 크롬으로 `NVDA·AAPL·KO` × 4개 탭 × 데스크톱/모바일 렌더링, JS 에러 0, 텍스트 겹침 0, 가로 넘침 0 확인. 캡처는 `screens/live-nvda.png`
+- `python3 build/mass_test.py` — 40개 종목(대형주·은행·REIT·적자기업·외국기업 ADR 포함) 일괄 조회. 실패 1건(엑손모빌 티커가 신설 지주회사 CIK로 매핑되어 10-K 없음), 나머지 정상

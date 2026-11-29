@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: finviz-tool
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 server.py
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
