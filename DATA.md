@@ -17,6 +17,7 @@
 | `GET /api/company/{ticker}` | 5개년 연간 실적 + 분기 TTM 밸류에이션 + 주가 (15분 캐시) |
 | `GET /api/company/{ticker}?refresh=1` | 캐시를 무시하고 다시 조회 |
 | `GET /api/health` | 서버 상태·상장사 수 |
+| `GET /screener.json` · `GET /api/screener` | 나스닥 스크리너 7,372종목 경량 JSON (약 590KB, 5분 캐시) |
 
 ### 캐시 (`cache/`)
 
@@ -69,7 +70,18 @@
 
 ---
 
-## 2. 내장 5개 기업
+---
+
+## 2. 스크리너 데이터 (`screener.json`)
+
+- 원천: 나스닥 스크리너 CSV (`Symbol, Name, Last Sale, % Change, Market Cap, Volume, Country, Sector, Industry`)
+- 생성: `python3 build/build_screener.py <nasdaq_screener_*.csv>` → `screener.json`
+- 포맷: 열 지향 배열 (`rows: [symbol, name, lastSale, %chg, marketCap($M), volume, countryIdx, sectorIdx, industryIdx]`)
+  + 섹터/국가/산업 사전(`sec`·`ct`·`ind`) + 워런트·유닛·권리증 행 인덱스(`w`)
+- 1MB 이하(약 590KB) 유지, 브라우저는 50개씩 페이징해 렌더링
+- CSV를 새로 받으면 같은 스크립트로 갱신하거나 화면의 **CSV 올리기** 버튼 사용
+
+## 3. 내장 5개 기업 데이터
 
 | 티커 | 회사 | 회계연도 | 사용한 10-K |
 |---|---|---|---|
@@ -82,7 +94,7 @@
 - 재무 수치: SEC `companyfacts`(XBRL) 10-K 연결 값 + 10-K 주석 표(부문 매출).
 - 서버 모드에서는 이 5개 기업의 **부문 매출·주석 보강값은 내장값을 그대로** 쓰고, 주가와 PER·PSR만 최신 주가로 다시 계산합니다.
 
-## 3. 계산 정의
+## 4. 계산 정의
 
 - **FCF** = OCF − CapEx(유형자산 취득). META는 회사 정의(OCF − 순CapEx − 금융리스 원금 상환)를 추가로 표시.
 - **FCF 비율** = FCF / 매출.
@@ -92,7 +104,7 @@
 - **GOOGL 투자평가이익 제외 PER** = TTM EPS − (2026년 상반기 평가이익 $135.7B × (1−법인세 27%)) ÷ 희석주식수.
 - **생키**: 부문 매출이 공시되면 부문→매출→매출총이익→영업이익→순이익. 부문 매출이 없으면(단일 총매출) 열을 하나 줄여 `총매출 → 매출총이익 → 영업이익 → 순이익` 으로 이어 붙입니다. 매출원가 미공시 금융업 등은 매출총이익=영업이익으로 표시하고 각주에 명시.
 
-## 4. 재생성 (내장 데이터)
+## 5. 재생성 (내장 데이터)
 
 ```
 python3 build/make_site_data.py          # build/*.json → build/site_data.json
@@ -101,7 +113,7 @@ python3 -c "d=open('build/site_data.json').read(); t=open('build/index.template.
 
 원시 SEC 덤프(`build/sec/*.json`, 15MB)는 정리했으므로 다시 만들려면 `build/build_core.py`·`build/build_val.py` 상단의 경로대로 `https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json`과 `https://query1.finance.yahoo.com/v8/finance/chart/{티커}?range=5y&interval=1wk`(및 `range=1y&interval=1d`)을 다시 받아 두면 됩니다.
 
-## 5. 검증
+## 6. 검증
 
 - `python3 build/audit.py` — 내장 5개 티커 × 4개 탭 × 연도 5개 × 밸류에이션 2모드를 1280×720·390×844에서 순회하며 JS 에러, 가로 스크롤, SVG 텍스트 겹침 검사. **결과 0건**
 - `python3 build/test_interact.py` — 티커/탭/연도 전환, PNG 다운로드, 검색, CSV 가져오기까지 점검(`file://` 모드). **에러 0**

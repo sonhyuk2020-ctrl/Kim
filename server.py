@@ -1430,6 +1430,16 @@ class Handler(BaseHTTPRequestHandler):
                          for r in TICKERS.search(q, max(1, min(limit, 40)))]
                 self._json({"ok": True, "items": items, "total": TICKERS.count()})
                 return
+            if path == "/api/screener":
+                sp = os.path.join(BASE_DIR, "screener.json")
+                if not os.path.isfile(sp):
+                    self._error(404, "screener.json 이 없습니다.")
+                    return
+                with open(sp, "rb") as f:
+                    body = f.read()
+                self._send(200, body, "application/json; charset=utf-8",
+                           {"Cache-Control": "public, max-age=300"})
+                return
             if path.startswith("/api/company/"):
                 ticker = _safe_ticker(path[len("/api/company/"):])
                 if not ticker:
@@ -1464,7 +1474,12 @@ class Handler(BaseHTTPRequestHandler):
         ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
         with open(full, "rb") as f:
             body = f.read()
-        extra = {"Cache-Control": "no-cache"} if ext == ".html" else {}
+        if ext == ".html":
+            extra = {"Cache-Control": "no-cache"}
+        elif ext == ".json":
+            extra = {"Cache-Control": "public, max-age=300"}
+        else:
+            extra = {}
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))

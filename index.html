@@ -71,7 +71,9 @@ main{padding:12px 0 32px}
 .up{color:var(--up)} .down{color:var(--down)}
 
 /* ---------- tabs ---------- */
-.tabs{display:flex;gap:4px;background:#eaeef4;border-radius:12px;padding:4px;margin-bottom:10px;overflow:hidden}
+.tabs{display:flex;gap:4px;background:#eaeef4;border-radius:12px;padding:4px;margin-bottom:10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button[data-tab="screener"]{flex:1.5 1 0}
 .tabs button{
   flex:1 1 0;height:36px;border:0;border-radius:9px;background:none;font-size:13px;font-weight:650;
   color:var(--muted);cursor:pointer;transition:.15s;white-space:nowrap;letter-spacing:-.01em;
@@ -189,6 +191,38 @@ select.sel{height:32px;border:1px solid var(--line);border-radius:9px;background
 .warnline.on{display:block}
 @media (max-width:760px){ .notice{font-size:11px;padding:8px 10px} }
 
+/* ---------- screener ---------- */
+.scrbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.scrbar .q{position:relative;flex:1 1 220px;min-width:150px}
+.scrbar input[type=text]{width:100%;height:34px;border:1px solid var(--line);border-radius:9px;padding:0 10px 0 30px;font-size:12.5px;color:var(--ink);outline:none;transition:.15s}
+.scrbar input[type=text]:focus{border-color:#bfd3ff;box-shadow:0 0 0 3px rgba(37,99,235,.10)}
+.scrbar .q svg{position:absolute;left:9px;top:9.5px;width:15px;height:15px;stroke:var(--muted2);fill:none;stroke-width:2}
+.scrbar .chk{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:12px;font-weight:650;color:var(--ink2);cursor:pointer;user-select:none;white-space:nowrap}
+.scrbar .chk input{accent-color:var(--accent);width:14px;height:14px;margin:0}
+.scrstat{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.scrstat b{color:var(--ink);font-weight:750}
+.scrtablewrap{overflow:auto;max-height:min(64vh,700px);border:1px solid var(--line2);border-radius:11px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.scrtable{width:100%}
+.scrtable thead th{position:sticky;top:0;z-index:3;cursor:pointer;user-select:none;white-space:nowrap}
+.scrtable thead th:hover{color:var(--accent)}
+.scrtable thead th.on{color:var(--accent)}
+.scrtable thead th .ar{font-size:8.5px;margin-left:3px;opacity:.9}
+.scrtable tbody tr{cursor:pointer}
+.scrtable tbody tr:hover td{background:var(--accent-soft)}
+.scrtable tbody tr:hover td:first-child{background:var(--accent-soft)}
+.scrtable td.nm{max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2);text-align:left}
+.scrtable td.sym{font-weight:750;letter-spacing:-.01em}
+.scrtable .wt{font-size:9px;font-weight:700;color:#92400e;background:#fef3c7;border-radius:5px;padding:1px 4px;margin-left:4px;vertical-align:1px}
+.scrpage{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.scrpage button{min-width:28px;height:28px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:11.5px;font-weight:650;color:var(--ink2);cursor:pointer}
+.scrpage button:hover:not(:disabled){border-color:#c7d5f5;color:var(--accent)}
+.scrpage button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.scrpage button:disabled{opacity:.4;cursor:default}
+.scrpage .sp{flex:1 1 auto}
+.scrload{padding:30px 10px;text-align:center;font-size:12px;color:var(--muted);line-height:1.8}
+.scrload b{color:var(--ink2)}
+.scrtable thead th[data-k]{background:#fbfcfe}
+
 /* ---------- responsive ---------- */
 @media (max-width:1024px){
   .bars{grid-template-columns:1fr}
@@ -217,6 +251,20 @@ select.sel{height:32px;border:1px solid var(--line);border-radius:9px;background
   .kpi div{font-size:9px!important}
   .tabs{padding:3px;gap:2px;margin-bottom:10px}
   .tabs button{height:32px;font-size:11.5px;padding:0 4px}
+  .tabs button[data-tab="screener"]{flex:1.15 1 0}
+  .tabs .cntc{display:none}
+  .scrbar{gap:6px}
+  .scrbar .q{flex:1 1 100%;order:-1}
+  .scrbar input[type=text]{height:32px;font-size:12px}
+  .scrbar .chk{height:32px;font-size:11.5px;padding:0 9px}
+  .scrstat{margin-left:0;width:100%;font-size:11px}
+  .scrtable{display:table;font-size:11px}
+  .scrtable th,.scrtable td{padding:5px 7px}
+  .scrtable td.nm{max-width:132px}
+  .scrtable .col-opt{display:none}
+  .scrtablewrap{max-height:calc(100vh - 292px);min-height:220px}
+  .scrpage{gap:4px;font-size:11px}
+  .scrpage button{min-width:26px;height:26px;padding:0 6px}
   .phead{padding:10px 12px;gap:7px}
   .phead h2{font-size:13px}
   .phead .hint{display:none}
@@ -257,11 +305,45 @@ select.sel{height:32px;border:1px solid var(--line);border-radius:9px;background
     <div class="notice" id="notice"></div>
     <section class="thead" id="thead"></section>
     <nav class="tabs" id="tabs">
+      <button data-tab="screener">📋 스크리너 <span class="cntc" id="scrN">(7,372)</span></button>
       <button data-tab="sankey">손익 흐름도</button>
       <button data-tab="table">5개년 실적 표</button>
       <button data-tab="bars">실적 그래프</button>
       <button data-tab="val">밸류에이션 추이</button>
     </nav>
+
+    <section class="panel card" id="p-screener">
+      <div class="phead">
+        <h2>나스닥 스크리너</h2>
+        <span class="hint" id="scrhint">행을 누르면 바로 실적·밸류에이션 분석</span>
+        <div class="right">
+          <button class="btn" id="scrCsv" title="나스닥 스크리너 CSV로 표 바꾸기"><svg viewBox="0 0 24 24"><path d="M12 21V9M7 14l5-5 5 5M4 3h16"/></svg>CSV 올리기</button>
+          <input type="file" id="scrFile" accept=".csv,text/csv" style="display:none">
+        </div>
+      </div>
+      <div class="pbody">
+        <div class="scrbar">
+          <div class="q"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="scrQ" type="text" placeholder="티커·종목명 검색" autocomplete="off" spellcheck="false" aria-label="스크리너 검색"></div>
+          <select class="sel" id="scrSec" aria-label="섹터"><option value="">전체 섹터</option></select>
+          <select class="sel" id="scrCt" aria-label="국가"><option value="">전체 국가</option></select>
+          <select class="sel" id="scrCap" aria-label="시가총액">
+            <option value="">전체 시총</option>
+            <option value="100000">$100B 이상</option>
+            <option value="10000">$10B 이상</option>
+            <option value="1000">$1B 이상</option>
+            <option value="100">$100M 이상</option>
+            <option value="any">시총 있음만</option>
+          </select>
+          <label class="chk"><input type="checkbox" id="scrNoW" checked>워런트·유닛 제외</label>
+          <span class="scrstat" id="scrStat"></span>
+        </div>
+        <div class="scrtablewrap">
+          <table class="ftable scrtable" id="scrtable"><thead></thead><tbody></tbody></table>
+        </div>
+        <div class="scrpage" id="scrPage"></div>
+      </div>
+      <div class="foot" id="scrFoot"></div>
+    </section>
 
     <section class="panel card" id="p-sankey">
       <div class="phead">
@@ -338,7 +420,7 @@ const $ = s => document.querySelector(s);
 const PER = ['#2563eb','#0ea5e9','#14b8a6','#f59e0b','#ef4444','#8b5cf6','#94a3b8'];
 const C = {up:'#15803d', down:'#dc2626', per:'#2563eb', psr:'#7c3aed', price:'#111827', grid:'#eef2f7', axis:'#94a3b8'};
 const NS = 'http://www.w3.org/2000/svg';
-const S = {t:'GOOGL', tab:'sankey', year:null, val:'5y', ext:{}};
+const S = {t:'GOOGL', tab:'screener', year:null, val:'5y', ext:{}};
 const isMobile = () => window.matchMedia('(max-width:760px)').matches;
 const b = v => v/1e9;
 const money = (v,d=1) => v==null ? '—' : '$' + b(v).toFixed(d) + 'B';
@@ -889,6 +971,9 @@ function renderTabs(){
   document.querySelectorAll('#tabs button').forEach(b2=>b2.classList.toggle('on', b2.dataset.tab===S.tab));
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
   $('#p-'+S.tab).classList.add('on');
+  const th = $('#thead');
+  if(th) th.style.display = (S.tab==='screener') ? 'none' : '';
+  if(S.tab==='screener') scrOpenTab();
   renderActive();
 }
 function renderActive(){
@@ -896,6 +981,7 @@ function renderActive(){
   else if(S.tab==='table') renderTable();
   else if(S.tab==='bars') renderBars();
   else if(S.tab==='val') renderVal();
+  else if(S.tab==='screener') scrRender();
 }
 document.querySelectorAll('#tabs button').forEach(b2=>b2.addEventListener('click',()=>{ S.tab=b2.dataset.tab; renderTabs(); }));
 document.querySelectorAll('#valmode button').forEach(b2=>b2.addEventListener('click',()=>{
@@ -942,10 +1028,10 @@ function buildChips(){
 }
 
 let loadSeq = 0;
-async function loadCompany(tk, force){
+async function loadCompany(tk, force, goTab){
   tk = String(tk||'').trim().toUpperCase();
   if(!tk) return;
-  if(DATA.c[tk] && !force){ setTicker(tk); return; }
+  if(DATA.c[tk] && !force){ if(goTab) S.tab = goTab; setTicker(tk); return; }
   if(!isServed()){
     openImport(tk, 'file:// 로 열려 있어 SEC·Yahoo 를 직접 호출할 수 없습니다(CORS). run.bat / run.sh 로 서버를 실행하면 미국 전 상장사를 자동 조회합니다.');
     return;
@@ -963,6 +1049,7 @@ async function loadCompany(tk, force){
     DATA.c[tk] = d;
     if(!DATA.order.includes(tk)) DATA.order.push(tk);
     if(seq !== loadSeq) return;
+    if(goTab) S.tab = goTab;
     buildChips();
     setTicker(tk);
     if(d.warnings && d.warnings.length) toast(d.warnings[0]);
@@ -1158,11 +1245,301 @@ function buildValuation(c){
   c.v1 = c.px1.map(([d,p])=>{ const e=interp(epsPts,d), r=interp(psPts,d); return [e>0?p/e:null, r>0?p/r:null, null]; });
 }
 
+/* ============================================================ screener */
+const SCR = {rows:[], view:[], page:0, per:50, sort:{k:'m',d:-1}, q:'', sec:'', ct:'', cap:'', noW:true,
+  bySym:Object.create(null), src:'', asOf:'', state:'idle', err:'', n:0};
+const SCR_COLS = [
+  {k:'s',   label:'티커',   cls:'sym', sortable:true},
+  {k:'n',   label:'종목명', cls:'nm',  sortable:true},
+  {k:'m',   label:'시총',   cls:'',    sortable:true},
+  {k:'c',   label:'등락률', cls:'',    sortable:true},
+  {k:'p',   label:'주가',   cls:'',    sortable:true},
+  {k:'v',   label:'거래량', cls:'',    sortable:true, opt:true},
+  {k:'sec', label:'섹터',   cls:'',    opt:true},
+  {k:'ct',  label:'국가',   cls:'',    opt:true}
+];
+function capFmt(m){
+  if(!m) return '—';
+  if(m < 1000) return '$' + Math.round(m) + 'M';
+  if(m < 10000) return '$' + (m/1000).toFixed(2) + 'B';
+  if(m < 100000) return '$' + (m/1000).toFixed(1) + 'B';
+  return '$' + Math.round(m/1000) + 'B';
+}
+function volFmt(v){
+  if(!v) return '—';
+  if(v >= 1e6) return (v/1e6).toFixed(v>=1e7?0:1) + 'M';
+  if(v >= 1e3) return Math.round(v/1e3) + 'K';
+  return String(v);
+}
+function priceFmt(p){ return p ? '$' + (p < 1 ? p.toFixed(3) : p.toFixed(2)) : '—'; }
+function chgFmt(c){ return c==null ? '—' : (c>=0 ? '+' : '−') + Math.abs(c).toFixed(2) + '%'; }
+
+function scrOpenTab(){ scrWire(); if(SCR.state==='idle') loadScreener(); }
+
+async function loadScreener(url){
+  SCR.state = 'loading'; scrRender();
+  try{
+    const r = await fetch(url || 'screener.json', {cache:'no-cache'});
+    if(!r.ok) throw new Error('screener.json HTTP ' + r.status);
+    const j = await r.json();
+    scrIngest(j);
+  }catch(e){
+    SCR.err = (location.protocol==='file:')
+      ? 'screener.json 은 웹(서버)으로 열 때 자동으로 읽힙니다. 아래 <b>CSV 올리기</b>로 나스닥 스크리너 CSV를 넣으면 바로 표가 나옵니다.'
+      : '스크리너 데이터를 불러오지 못했습니다 (' + esc(e && e.message || e) + '). <b>CSV 올리기</b>로 새 CSV를 넣어 주세요.';
+    SCR.state = 'err'; scrRender();
+  }
+}
+
+function scrIngest(j){
+  const W = new Set(j.w || []);
+  const secA = j.sec || [''], ctA = j.ct || [''], indA = j.ind || [''];
+  SCR.rows = (j.rows || []).map((r,i)=>({
+    s: r[0], n: r[1] || '', p: r[2] || null, c: (r[3]==null ? null : r[3]),
+    m: r[4] || 0, v: r[5] || 0,
+    ct: ctA[r[6]] || '', sec: secA[r[7]] || '', ind: indA[r[8]] || '',
+    w: W.has(i)
+  }));
+  SCR.bySym = Object.create(null);
+  SCR.rows.forEach(r=>{ if(!SCR.bySym[r.s]) SCR.bySym[r.s] = r; });
+  SCR.n = SCR.rows.length;
+  SCR.asOf = j.asOf || ''; SCR.src = j.src || '';
+  SCR.state = 'ok'; SCR.page = 0;
+  scrOpts();
+  const nEl = $('#scrN'); if(nEl) nEl.textContent = '(' + SCR.n.toLocaleString('en-US') + ')';
+  const f = $('#scrFoot');
+  if(f) f.innerHTML = '<b>데이터</b> 나스닥 스크리너 CSV' + (SCR.asOf ? ' · ' + esc(SCR.asOf) + ' 기준' : '')
+    + ' · 시총은 반올림 · <b>행을 누르면</b> 그 종목의 손익 흐름도·5개년 실적·밸류에이션으로 바로 넘어갑니다.';
+  scrApply();
+}
+
+function scrOpts(){
+  const secs = new Map(), cts = new Map();
+  SCR.rows.forEach(r=>{
+    if(r.sec) secs.set(r.sec, (secs.get(r.sec)||0)+1);
+    if(r.ct) cts.set(r.ct, (cts.get(r.ct)||0)+1);
+  });
+  const fill = (sel, map, all)=>{
+    if(!sel) return;
+    sel.innerHTML = '<option value="">' + all + '</option>' + [...map.keys()].sort((a,b)=>a.localeCompare(b))
+      .map(k=>'<option value="' + esc(k) + '">' + esc(k) + ' (' + map.get(k).toLocaleString('en-US') + ')</option>').join('');
+  };
+  fill($('#scrSec'), secs, '전체 섹터');
+  fill($('#scrCt'), cts, '전체 국가');
+  const s1 = $('#scrSec'), s2 = $('#scrCt');
+  if(s1) s1.value = SCR.sec; if(s2) s2.value = SCR.ct;
+}
+
+function scrApply(){
+  const q = (SCR.q || '').trim().toUpperCase();
+  const cap = SCR.cap;
+  const out = [];
+  for(const r of SCR.rows){
+    if(SCR.noW && r.w) continue;
+    if(q && !(r.s.toUpperCase().includes(q) || (r.n||'').toUpperCase().includes(q))) continue;
+    if(SCR.sec && r.sec !== SCR.sec) continue;
+    if(SCR.ct && r.ct !== SCR.ct) continue;
+    if(cap==='any'){ if(!r.m) continue; }
+    else if(cap){ if(r.m < +cap) continue; }
+    out.push(r);
+  }
+  const k = SCR.sort.k, d = SCR.sort.d;
+  const val = r => k==='s' ? r.s : k==='n' ? (r.n||'') : k==='m' ? r.m : k==='c' ? r.c : k==='p' ? r.p : r.v;
+  out.sort((a,b2)=>{
+    const x = val(a), y = val(b2);
+    if(x==null && y==null) return a.s.localeCompare(b2.s);
+    if(x==null) return 1;
+    if(y==null) return -1;
+    if(typeof x === 'string'){ const c2 = x.localeCompare(y); return c2 ? d*c2 : a.s.localeCompare(b2.s); }
+    return x===y ? a.s.localeCompare(b2.s) : d*(x-y);
+  });
+  SCR.view = out;
+  SCR.page = Math.min(SCR.page, Math.max(0, Math.ceil(out.length/SCR.per)-1));
+  const st = $('#scrStat');
+  if(st) st.innerHTML = '<b>' + out.length.toLocaleString('en-US') + '</b>개 / 전체 <b>' + SCR.n.toLocaleString('en-US') + '</b>개';
+  scrRender();
+}
+
+function scrRender(){
+  const th = $('#scrtable thead'), tb = $('#scrtable tbody'), pg = $('#scrPage');
+  if(!tb) return;
+  if(SCR.state==='idle' || SCR.state==='loading'){
+    th.innerHTML = '';
+    tb.innerHTML = '<tr><td style="text-align:center;padding:30px 12px;color:#64748b">스크리너 7,372개 불러오는 중…</td></tr>';
+    pg.innerHTML = ''; return;
+  }
+  if(SCR.state==='err'){
+    th.innerHTML = '';
+    tb.innerHTML = '<tr><td style="text-align:center;padding:26px 12px;color:#64748b;line-height:1.9">' + SCR.err + '</td></tr>';
+    pg.innerHTML = ''; return;
+  }
+  th.innerHTML = '<tr>' + SCR_COLS.map(c=>{
+    const on = SCR.sort.k === c.k;
+    const cls = [c.sortable?'sortable':'', on?'on':'', c.opt?'col-opt':''].filter(Boolean).join(' ');
+    const ar = c.sortable ? '<span class="ar"' + (on?'':' style="opacity:.25"') + '>' + (on ? (SCR.sort.d<0?'▼':'▲') : '↕') + '</span>' : '';
+    return '<th class="' + cls + '"' + (c.sortable?' data-k="'+c.k+'"':'') + '>' + c.label + ar + '</th>';
+  }).join('') + '</tr>';
+  const start = SCR.page * SCR.per, list = SCR.view.slice(start, start + SCR.per);
+  tb.innerHTML = list.length ? list.map(r=>
+    '<tr data-t="' + esc(r.s) + '" data-w="' + (r.w?1:0) + '" title="' + esc(r.n || r.s) + '">'
+    + '<td class="sym">' + esc(r.s) + (r.w?'<span class="wt">W</span>':'') + '</td>'
+    + '<td class="nm">' + esc(r.n || '') + '</td>'
+    + '<td class="num">' + capFmt(r.m) + '</td>'
+    + '<td class="num ' + (r.c==null?'':(r.c>=0?'up':'down')) + '">' + chgFmt(r.c) + '</td>'
+    + '<td class="num">' + priceFmt(r.p) + '</td>'
+    + '<td class="num col-opt">' + volFmt(r.v) + '</td>'
+    + '<td class="col-opt" style="text-align:left;color:#64748b">' + esc(r.sec || '—') + '</td>'
+    + '<td class="col-opt" style="text-align:left;color:#64748b">' + esc(r.ct || '—') + '</td>'
+    + '</tr>').join('')
+    : '<tr><td colspan="8" style="text-align:center;padding:26px 12px;color:#64748b">조건에 맞는 종목이 없습니다.</td></tr>';
+  pg.innerHTML = scrPageHtml();
+  const perSel = $('#scrPer');
+  if(perSel){ perSel.value = String(SCR.per); perSel.onchange = e=>{ SCR.per = +e.target.value; SCR.page = 0; scrRender(); }; }
+}
+
+function scrPageHtml(){
+  const pages = Math.max(1, Math.ceil(SCR.view.length / SCR.per)), p = SCR.page;
+  const a0 = Math.max(1, Math.min(p - 4 + 1, pages - 9)), b0 = Math.min(pages, a0 + 9);
+  let nums = '';
+  for(let i=a0;i<=b0;i++) nums += '<button data-go="' + (i-1) + '"' + (i===p+1?' class="on"':'') + '>' + i + '</button>';
+  return '<button data-go="0"' + (p<=0?' disabled':'') + '>«</button>'
+    + '<button data-go="' + (p-1) + '"' + (p<=0?' disabled':'') + '>이전</button>'
+    + nums
+    + '<button data-go="' + (p+1) + '"' + (p>=pages-1?' disabled':'') + '>다음</button>'
+    + '<button data-go="' + (pages-1) + '"' + (p>=pages-1?' disabled':'') + '>»</button>'
+    + '<span class="sp"></span>'
+    + '<span>' + (SCR.view.length ? (p*SCR.per+1).toLocaleString('en-US') + '–' + Math.min(SCR.view.length, (p+1)*SCR.per).toLocaleString('en-US') : '0')
+    + ' / ' + SCR.view.length.toLocaleString('en-US') + '개</span>'
+    + '<select class="sel" id="scrPer" aria-label="페이지당 개수"><option value="50">50개씩</option><option value="100">100개씩</option><option value="200">200개씩</option></select>';
+}
+
+let scrWired = false;
+function scrWire(){
+  if(scrWired) return;
+  scrWired = true;
+  const qi = $('#scrQ');
+  let t = null;
+  if(qi) qi.addEventListener('input', ()=>{ clearTimeout(t); t = setTimeout(()=>{ SCR.q = qi.value; SCR.page = 0; scrApply(); }, 110); });
+  const s1 = $('#scrSec'); if(s1) s1.onchange = e=>{ SCR.sec = e.target.value; SCR.page = 0; scrApply(); };
+  const s2 = $('#scrCt'); if(s2) s2.onchange = e=>{ SCR.ct = e.target.value; SCR.page = 0; scrApply(); };
+  const s3 = $('#scrCap'); if(s3) s3.onchange = e=>{ SCR.cap = e.target.value; SCR.page = 0; scrApply(); };
+  const nw = $('#scrNoW'); if(nw) nw.onchange = e=>{ SCR.noW = e.target.checked; SCR.page = 0; scrApply(); };
+  const thead = $('#scrtable thead');
+  if(thead) thead.addEventListener('click', e=>{
+    const h = e.target.closest('th[data-k]'); if(!h) return;
+    const k = h.dataset.k;
+    if(SCR.sort.k === k) SCR.sort.d = -SCR.sort.d;
+    else SCR.sort = {k, d: (k==='s'||k==='n') ? 1 : -1};
+    SCR.page = 0; scrApply();
+  });
+  const tbody = $('#scrtable tbody');
+  if(tbody) tbody.addEventListener('click', e=>{
+    const tr = e.target.closest('tr[data-t]'); if(!tr) return;
+    scrOpen(tr.dataset.t, tr.dataset.w === '1');
+  });
+  const pg = $('#scrPage');
+  if(pg) pg.addEventListener('click', e=>{
+    const b2 = e.target.closest('button[data-go]');
+    if(!b2 || b2.disabled) return;
+    const pages = Math.max(1, Math.ceil(SCR.view.length / SCR.per));
+    SCR.page = Math.max(0, Math.min(pages-1, +b2.dataset.go));
+    scrRender();
+  });
+  const cb = $('#scrCsv'), fi = $('#scrFile');
+  if(cb && fi){
+    cb.onclick = ()=> fi.click();
+    fi.onchange = e=>{ const f = e.target.files && e.target.files[0]; if(f) scrFile(f); e.target.value = ''; };
+  }
+}
+
+function scrOpen(t, wish){
+  if(wish){ scrWarrantNotice(t); return; }
+  hideNotice();
+  const wasScr = S.tab === 'screener';
+  if(!wasScr){ S.tab = 'screener'; renderTabs(); }
+  loadCompany(t, false, 'sankey');
+  try{ history.replaceState(null, '', '#' + t); }catch(e){}
+}
+
+function baseCands(sym){
+  const out = [];
+  const m1 = sym.match(/^(.+?)\.(WS|U|W|R|RT)$/i); if(m1) out.push(m1[1]);
+  const m2 = sym.match(/^(.{3,}?)(W|U|R)$/); if(m2) out.push(m2[1]);
+  return out.filter((x,i)=>out.indexOf(x)===i);
+}
+function scrWarrantNotice(sym){
+  const cand = baseCands(sym).find(x=>SCR.bySym[x]);
+  noticeEl.innerHTML = '<b>' + esc(sym) + '</b> — 워런트·유닛·권리증은 SEC 10-K 재무제표가 없어 실적 분석을 만들 수 없습니다. '
+    + (cand ? '같은 회사의 보통주 <b>' + esc(cand) + '</b>로 분석할 수 있습니다.' : '보통주 종목을 눌러 주세요.')
+    + '<div class="acts">' + (cand ? '<button id="nbase">' + esc(cand) + ' 분석</button>' : '')
+    + '<button id="nscr">스크리너 유지</button><button id="nclose3">닫기</button></div>';
+  noticeEl.classList.add('on');
+  if(cand) $('#nbase').onclick = ()=>{ hideNotice(); scrOpen(cand, false); };
+  $('#nscr').onclick = hideNotice;
+  $('#nclose3').onclick = hideNotice;
+}
+
+/* CSV 교체 업로드 */
+function csvRows(text){
+  const out = []; let row = [], cur = '', q = false;
+  for(let i=0;i<text.length;i++){
+    const ch = text[i];
+    if(q){
+      if(ch === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else q = false; }
+      else cur += ch;
+    } else if(ch === '"') q = true;
+    else if(ch === ','){ row.push(cur); cur = ''; }
+    else if(ch === '\n' || ch === '\r'){
+      if(ch === '\r' && text[i+1] === '\n') i++;
+      row.push(cur); cur = '';
+      if(row.some(v=>v !== '')) out.push(row);
+      row = [];
+    } else cur += ch;
+  }
+  row.push(cur);
+  if(row.some(v=>v !== '')) out.push(row);
+  return out;
+}
+function scrParseCsv(text){
+  const raw = csvRows(text.replace(/^\uFEFF/, ''));
+  if(!raw.length) throw new Error('CSV가 비어 있습니다');
+  const head = raw[0].map(h=>String(h||'').trim().toLowerCase());
+  const need = ['symbol','name','last sale','% change','market cap','volume'];
+  if(!need.every(n=>head.includes(n))) throw new Error('나스닥 스크리너 CSV가 아닙니다 (Symbol, Name, Last Sale, % Change, Market Cap, Volume 필요)');
+  const gi = n => head.indexOf(n);
+  const num = v=>{ v = String(v==null?'':v).replace(/[$,%]/g,'').trim(); if(!v || v==='--' || v==='N/A') return null; const n2 = parseFloat(v); return isFinite(n2) ? n2 : null; };
+  const secD = [''], ctD = [''], indD = [];
+  indD.push('');
+  const put = (v, arr)=>{ v = String(v||'').trim(); if(!v) return 0; let i = arr.indexOf(v); if(i < 0){ i = arr.length; arr.push(v); } return i; };
+  const rows = [], w = [];
+  raw.slice(1).forEach(r=>{
+    const sym = String(r[gi('symbol')] || '').trim();
+    if(!sym) return;
+    const name = String(r[gi('name')] || '').trim().replace(/\s+/g,' ');
+    const p = num(r[gi('last sale')]), c = num(r[gi('% change')]), mc = num(r[gi('market cap')]), vol = num(r[gi('volume')]);
+    if(/\bwarrants?\b|\bunits?\b|\brights?\b/i.test(name) || /\.(WS|U|W|R|RT)$/i.test(sym)) w.push(rows.length);
+    rows.push([sym, name, p!=null ? +p.toFixed(4) : 0, c!=null ? +c.toFixed(3) : null,
+      mc ? Math.round(mc/1e6) : 0, vol ? Math.round(vol) : 0,
+      put(r[gi('country')], ctD), put(r[gi('sector')], secD), put(r[gi('industry')], indD)]);
+  });
+  if(!rows.length) throw new Error('유효한 종목 행이 없습니다');
+  return {n: rows.length, sec: secD, ct: ctD, ind: indD, rows, w, asOf: new Date().toISOString().slice(0,10), src: 'upload'};
+}
+async function scrFile(f){
+  try{
+    const text = await f.text();
+    scrIngest(scrParseCsv(text));
+    scrWire();
+    toast('CSV 적용 완료: ' + SCR.n.toLocaleString('en-US') + '개 종목 (' + f.name + ')');
+  }catch(e){ toast('CSV를 읽지 못했습니다: ' + (e && e.message || e)); }
+}
+
 /* ============================================================ init */
 let rz;
 window.addEventListener('resize', ()=>{ clearTimeout(rz); rz = setTimeout(()=>renderActive(), 150); });
 document.querySelectorAll('#valmode button').forEach(x=>x.classList.toggle('on', x.dataset.m===S.val));
 buildChips();
+scrWire();
 if(isServed()){
   const sp = document.querySelector('.brand span');
   if(sp) sp.textContent = '미국 전 상장사 실시간 조회 · SEC·Yahoo';
@@ -1170,6 +1547,7 @@ if(isServed()){
 renderHead(); renderTabs();
 const _hash = (location.hash||'').replace('#','').trim().toUpperCase();
 if(_hash && /^[A-Z0-9.\-]{1,10}$/.test(_hash)){
+  S.tab = 'sankey';
   if(DATA.c[_hash]) setTicker(_hash); else loadCompany(_hash);
 }
 </script>

@@ -1,13 +1,14 @@
 # Finviz Tool — 미국 전 상장사 실시간 조회
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sonhyuk2020-ctrl/finviz-tool)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sonhyuk2020-ctrl/Kim)
 
-**웹 링크(설치 없이 바로 열기)** — https://sonhyuk2020-ctrl.github.io/finviz-tool/
-(GitHub Pages 모드: 내장 5개 기업 + CSV/JSON 입력. 미국 전 상장사 실시간 조회는 아래 Render 배포 또는 로컬 실행)
+**웹 링크(설치 없이 바로 열기)** — https://finviz-tool.onrender.com/
+(정적 미리보기 — https://rawcdn.githack.com/sonhyuk2020-ctrl/Kim/main/index.html · 스크리너 JSON은 서버/Render 에서만 읽습니다)
 
 미국 상장사 **아무 티커나** 검색하면 SEC 공시(XBRL)와 야후 파이낸스에서 실적·주가를 받아
-한 화면에 4개 탭으로 보여줍니다.
+한 화면에 5개 탭으로 보여줍니다.
 
+- 📋 **스크리너** — 나스닥 전 종목 7,372개를 필터·정렬해 보고, 행을 누르면 바로 그 종목 분석
 - 손익 흐름도(생키)
 - 5개년 실적 표 · 증감률 · 3년 CAGR
 - 5개년 실적 막대그래프 3종
@@ -42,12 +43,17 @@ PORT=10000 python3 server.py   # 클라우드와 같은 방식으로 로컬에�
 
 ## 사용법
 
-1. 상단 검색창에 티커나 회사명을 입력합니다. (`AAPL`, `NVIDIA`, `코카콜라`는 `coca`)
+1. 앱을 열면 **📋 스크리너** 탭에 나스닥 7,372개 종목이 시총순으로 바로 뜹니다.
+   - 티커·종목명 검색, 섹터·국가·시총 구간 필터, 워런트·유닛 제외, 컬럼 헤더 정렬
+   - **행을 누르면** 그 티커를 자동 조회해 손익 흐름도·5개년 실적·밸류에이션 화면으로 넘어갑니다
+   - 워런트·유닛·권리증은 SEC 재무제표가 없어 안내와 함께 보통주 티커를 제안합니다
+2. 상단 검색창에 티커나 회사명을 입력합니다. (`AAPL`, `NVIDIA`, `코카콜라`는 `coca`)
    - 미국 상장사 1만여 개의 티커·회사명 자동완성이 뜹니다.
-2. 목록에서 고르면 1~5초 뒤 4개 탭이 모두 채워집니다.
+3. 목록에서 고르면 1~5초 뒤 탭이 모두 채워집니다.
    - 상단 칩(`GOOGL META MSFT MO LHX`)은 기본 내장 5개 기업입니다.
    - 처음 조회하는 종목은 SEC 원본을 새로 받아오므로 몇 초 걸립니다. 다음부터는 15분간 캐시.
-3. 탭 전환·회사 전환은 즉시 됩니다.
+4. 탭 전환·회사 전환은 즉시 됩니다.
+5. 스크리너 탭의 **CSV 올리기** 버튼에 새 나스닥 스크리너 CSV(`nasdaq_screener_*.csv`)를 넣으면 표가 즉시 그 파일로 바뀝니다.
 
 ## 인터넷
 
@@ -62,6 +68,7 @@ PORT=10000 python3 server.py   # 클라우드와 같은 방식으로 로컬에�
 ```
 index.html       화면 (서버 모드 · file:// 모드 모두 동작)
 server.py        로컬 서버 (Python 표준 라이브러리만)
+screener.json    나스닥 스크리너 7,372종목 경량 데이터 (약 590KB)
 run.bat          Windows 실행
 run.sh           Mac/Linux 실행
 render.yaml      Render 무료 배포 설정 (1클릭 배포)
