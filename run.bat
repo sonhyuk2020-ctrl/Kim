@@ -18,7 +18,7 @@ if not defined PY (
 )
 
 echo.
-echo   Finviz Tool - 미국 전 상장사 실시간 조회
+echo   손혁킹 - 미국 전 상장사 실시간 조회
 echo   서버를 시작하고 브라우저를 자동으로 엽니다. 이 창을 닫으면 종료됩니다.
 echo.
 

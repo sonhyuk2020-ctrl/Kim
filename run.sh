@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Finviz Tool - 미국 전 상장사 실시간 조회 (Mac / Linux)
+# 손혁킹 - 미국 전 상장사 실시간 조회 (Mac / Linux)
 cd "$(dirname "$0")" || exit 1
 
 PY=""
@@ -13,7 +13,7 @@ if [ -z "$PY" ]; then
 fi
 
 echo ""
-echo "  Finviz Tool - 미국 전 상장사 실시간 조회"
+echo "  손혁킹 - 미국 전 상장사 실시간 조회"
 echo "  서버를 시작하고 브라우저를 엽니다. Ctrl+C 로 종료합니다."
 echo ""
 exec "$PY" server.py "$@"

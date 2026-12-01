@@ -1,4 +1,4 @@
-# Finviz Tool — 미국 전 상장사 실시간 조회
+# 손혁킹 — 미국 전 상장사 실시간 조회
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sonhyuk2020-ctrl/Kim)
 

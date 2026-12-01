@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Finviz Tool — 로컬 서버 (미국 전 상장사 실시간 조회)
+손혁킹 — 로컬 서버 (미국 전 상장사 실시간 조회)
 
   python3 server.py            # http://127.0.0.1:8765 자동 실행 + 브라우저 열기
   python3 server.py --port 9000 --no-browser
@@ -1519,7 +1519,7 @@ def serve(port=DEFAULT_PORT, open_browser=True, host=HOST, scan=True):
     shown = HOST if host in ("0.0.0.0", "::") else host
     url = "http://%s:%d/" % (shown, chosen)
     print("")
-    print("  Finviz Tool — 미국 전 상장사 실시간 조회")
+    print("  손혁킹 — 미국 전 상장사 실시간 조회")
     print("  주소: %s" % url)
     print("  종료: Ctrl+C")
     print("")
@@ -1544,7 +1544,7 @@ def serve(port=DEFAULT_PORT, open_browser=True, host=HOST, scan=True):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Finviz Tool 서버 (로컬·클라우드 공용)")
+    ap = argparse.ArgumentParser(description="손혁킹 서버 (로컬·클라우드 공용)")
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--host", default=None)
     ap.add_argument("--no-browser", action="store_true")
