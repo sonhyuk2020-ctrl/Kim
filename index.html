@@ -1022,7 +1022,7 @@ function buildChips(){
     const b2 = document.createElement('button');
     b2.className = 'chip'; b2.dataset.t = t; b2.textContent = t;
     if(t===S.t) b2.classList.add('on');
-    b2.onclick = ()=>setTicker(t);
+    b2.onclick = ()=>{ if(S.tab==='screener') S.tab='sankey'; setTicker(t); };
     chips.appendChild(b2);
   });
 }
@@ -1078,7 +1078,7 @@ function paintSug(list, v, extra){
   sug.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
     sug.classList.remove('on');
     q.value = '';
-    loadCompany(btn.dataset.t || btn.dataset.ext);
+    loadCompany(btn.dataset.t || btn.dataset.ext, false, 'sankey');
   });
 }
 async function renderSug(){
@@ -1113,7 +1113,7 @@ q.addEventListener('keydown', e=>{
   else if(e.key==='Enter'){
     const pick = items[hi>=0?hi:0];
     if(pick) pick.click();
-    else if(q.value.trim()) loadCompany(q.value.trim());
+    else if(q.value.trim()) loadCompany(q.value.trim(), false, 'sankey');
     q.blur();
   }
   else if(e.key==='Escape'){ sug.classList.remove('on'); }
