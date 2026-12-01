@@ -1261,9 +1261,8 @@ const SCR_COLS = [
 function capFmt(m){
   if(!m) return '—';
   if(m < 1000) return '$' + Math.round(m) + 'M';
-  if(m < 10000) return '$' + (m/1000).toFixed(2) + 'B';
-  if(m < 100000) return '$' + (m/1000).toFixed(1) + 'B';
-  return '$' + Math.round(m/1000) + 'B';
+  if(m < 1e6){ const v = m/1000; return '$' + (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v)) + 'B'; }
+  const t = m/1e6; return '$' + (t < 10 ? t.toFixed(2) : t < 100 ? t.toFixed(1) : Math.round(t)) + 'T';
 }
 function volFmt(v){
   if(!v) return '—';
@@ -1271,7 +1270,11 @@ function volFmt(v){
   if(v >= 1e3) return Math.round(v/1e3) + 'K';
   return String(v);
 }
-function priceFmt(p){ return p ? '$' + (p < 1 ? p.toFixed(3) : p.toFixed(2)) : '—'; }
+function priceFmt(p){
+  if(!p) return '—';
+  if(p < 1) return '$' + p.toFixed(3);
+  return '$' + p.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
 function chgFmt(c){ return c==null ? '—' : (c>=0 ? '+' : '−') + Math.abs(c).toFixed(2) + '%'; }
 
 function scrOpenTab(){ scrWire(); if(SCR.state==='idle') loadScreener(); }
