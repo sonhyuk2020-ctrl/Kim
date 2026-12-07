@@ -13,12 +13,14 @@ Python 3.8+ 표준 라이브러리만 사용합니다. (pip install 불필요)
   GET  /api/health             서버 상태
   GET  /api/tickers?q=appl     미국 상장사 티커·회사명 자동완성 (SEC EDGAR 목록, 24h 캐시)
   GET  /api/company/AAPL       연간 5개년 실적 + 분기 TTM 밸류에이션 + 주가 (15분 캐시)
+  GET  /api/rates              미국 기준금리·국채 10년물·1년물 추이 (5년 주별 + 1년 일별, 6h 캐시)
 
 데이터 출처
   · SEC EDGAR company_tickers.json      미국 등록 상장사 목록
   · SEC EDGAR companyfacts (XBRL)       10-K/10-Q 재무제표 원장
   · SEC EDGAR submissions                업종(SIC)·결산월·거래소
   · Yahoo Finance chart API              5년 주봉 / 1년 일봉 종가, 액면분할
+  · FRED (미 재무부 국채금리·연준 기준금리)  기준금리 목표범위, 1·2·10년물 일별 금리
 """
 from __future__ import annotations
 
@@ -160,6 +162,154 @@ def http_get(url, ua=SEC_UA, timeout=45, tries=3, throttle=False):
     if isinstance(last, urllib.error.HTTPError):
         raise ToolError(502, "외부 데이터 응답 오류 HTTP %s (%s)" % (last.code, url))
     raise ToolError(504, "외부 데이터 요청 실패 (%s) %s" % (last, url))
+
+
+# ----------------------------------------------------------------------------
+# 미국 금리 (FRED — 미 재무부 국채금리 / 연준 기준금리 목표범위)
+# ----------------------------------------------------------------------------
+FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=%s"
+RATE_SERIES = ("DGS1", "DGS2", "DGS10", "DFEDTARU", "DFEDTARL")
+RATES_TTL = 6 * 3600
+_rates_lock = threading.Lock()
+
+
+def _fred_csv(tag):
+    """FRED CSV 한 계열 → {날짜: 값}
+
+    FRED(fredgraph)는 브라우저형 User-Agent 를 붙이면 응답이 멈추는 경우가 있어
+    헤더 없이 요청한다.
+    """
+    last = None
+    for i in range(3):
+        try:
+            req = urllib.request.Request(FRED_CSV % tag)
+            with urllib.request.urlopen(req, timeout=35) as r:
+                raw = r.read().decode("utf-8", "replace")
+            out = {}
+            for line in raw.splitlines()[1:]:
+                p = line.strip().split(",")
+                if len(p) < 2:
+                    continue
+                d, v = p[0], p[1].strip()
+                if not v or v == ".":
+                    continue
+                try:
+                    out[d] = float(v)
+                except ValueError:
+                    pass
+            if out:
+                return out
+            last = "빈 응답"
+        except Exception as e:                      # URLError, timeout, HTTP 오류
+            last = e
+            time.sleep(0.6 * (i + 1))
+    raise ToolError(504, "FRED 금리 조회 실패 (%s) %s" % (last, tag))
+
+
+def _on_or_before(series, d, back=10):
+    cur = d
+    for _ in range(back):
+        if cur in series:
+            return series[cur]
+        cur = (datetime.strptime(cur, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    return None
+
+
+def _r2(v):
+    return None if v is None else round(float(v), 2)
+
+
+def build_rates(force=False):
+    """기준금리·1년물·10년물(참고 2년물) 추이를 FRED 실제 값으로 만든다."""
+    path = os.path.join(CACHE_DIR, "rates.json")
+    if not force:
+        cached = _read_cache(path, RATES_TTL)
+        if cached and cached.get("kpi"):
+            return cached
+    with _rates_lock:
+        if not force:
+            cached = _read_cache(path, RATES_TTL)
+            if cached and cached.get("kpi"):
+                return cached
+        try:
+            s = {t: _fred_csv(t) for t in RATE_SERIES}
+        except ToolError:
+            # FRED 에 닿지 못할 때(오프라인· egress 차단)는 같은 코드로 받아 둔 기본 시드로 응답한다.
+            seed = os.path.join(BASE_DIR, "rates.json")
+            if os.path.isfile(seed):
+                with open(seed, encoding="utf-8") as f:
+                    return json.load(f)
+            raise
+        days = sorted(s["DGS10"].keys())
+        last_day = days[-1]
+        ff_days = sorted(s["DFEDTARU"].keys())
+        ff_day = ff_days[-1]
+
+        def row(d):
+            return {"date": d,
+                    "ffLo": _r2(_on_or_before(s["DFEDTARL"], d)),
+                    "ffHi": _r2(_on_or_before(s["DFEDTARU"], d)),
+                    "y1": _r2(_on_or_before(s["DGS1"], d)),
+                    "y2": _r2(_on_or_before(s["DGS2"], d)),
+                    "y10": _r2(_on_or_before(s["DGS10"], d))}
+
+        annual = []
+        for yr in range(int(last_day[:4]) - 5, int(last_day[:4]) + 1):
+            cand = [d for d in days if d[:4] == str(yr)]
+            if not cand:
+                continue
+            r = row(cand[-1])
+            r["label"] = str(yr)
+            r["ytd"] = (yr == int(last_day[:4]))
+            annual.append(r)
+
+        monthly = []
+        y0, m0 = int(last_day[:4]), int(last_day[5:7])
+        months = []
+        for k in range(13):
+            y, m = y0, m0 - k
+            while m <= 0:
+                m += 12
+                y -= 1
+            months.append("%04d-%02d" % (y, m))
+        for mo in reversed(months):
+            cand = [d for d in days if d[:7] == mo]
+            if not cand:
+                continue
+            r = row(cand[-1])
+            r["label"] = mo
+            r["mtd"] = (mo == last_day[:7])
+            monthly.append(r)
+
+        weekly, by_week = [], {}
+        start = (datetime.strptime(last_day, "%Y-%m-%d") - timedelta(days=5 * 365 + 5)).strftime("%Y-%m-%d")
+        for d in days:
+            if d < start:
+                continue
+            by_week[datetime.strptime(d, "%Y-%m-%d").strftime("%G-%V")] = d
+        for wk in sorted(by_week):
+            r = row(by_week[wk])
+            weekly.append([r["date"], r["ffHi"], r["y1"], r["y10"], r["y2"]])
+
+        one_year_ago = (datetime.strptime(last_day, "%Y-%m-%d") - timedelta(days=370)).strftime("%Y-%m-%d")
+        daily = []
+        for d in days:
+            if d < one_year_ago:
+                continue
+            r = row(d)
+            daily.append([r["date"], r["ffHi"], r["y1"], r["y10"], r["y2"]])
+
+        k = row(last_day)
+        kf = row(ff_day)
+        data = {"src": "FRED · 미 재무부(국채) / 연준(기준금리)",
+                "asOf": last_day, "asOfFF": ff_day,
+                "kpi": {"date": last_day, "ffLo": kf["ffLo"], "ffHi": kf["ffHi"],
+                        "y1": k["y1"], "y2": k["y2"], "y10": k["y10"]},
+                "annual": annual, "monthly": monthly,
+                "weekly": weekly, "daily": daily,
+                "built": datetime.now().strftime("%Y-%m-%d %H:%M")}
+        _write_cache(path, data)
+        return data
 
 
 # ----------------------------------------------------------------------------
@@ -1439,6 +1589,10 @@ class Handler(BaseHTTPRequestHandler):
                     body = f.read()
                 self._send(200, body, "application/json; charset=utf-8",
                            {"Cache-Control": "public, max-age=300"})
+                return
+            if path == "/api/rates":
+                force = (qs.get("refresh") or ["0"])[0] in ("1", "true", "yes")
+                self._json({"ok": True, "data": build_rates(force=force)})
                 return
             if path.startswith("/api/company/"):
                 ticker = _safe_ticker(path[len("/api/company/"):])

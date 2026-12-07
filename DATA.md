@@ -18,6 +18,7 @@
 | `GET /api/company/{ticker}?refresh=1` | 캐시를 무시하고 다시 조회 |
 | `GET /api/health` | 서버 상태·상장사 수 |
 | `GET /screener.json` · `GET /api/screener` | 나스닥 스크리너 7,372종목 경량 JSON (약 590KB, 5분 캐시) |
+| `GET /api/rates` | 미국 기준금리 목표범위 · 국채 10년물 · 1년물(2년물 참고) 추이 — 5년 주별·1년 일별·연도별·월별 (6시간 캐시) |
 
 ### 캐시 (`cache/`)
 
@@ -28,6 +29,7 @@
 | `sub/CIK##########.json.gz` (업종·결산월·거래소) | 7일 |
 | `company/{TICKER}.json.gz` (완성된 조회 결과) | 15분 |
 | `fx/{CUR}.json.gz` (환율) | 6시간 |
+| `rates.json` (금리 시계열) | 6시간 |
 
 ### 5개년 연간 재무
 
@@ -61,6 +63,16 @@
 - YTD 값은 10-Q/10-K 원장에서 (시작일, 종료일) 단위로 모으고 가장 최근 공시를 사용
 - 공시일(`filed`)부터 계단식으로 적용 → 1년 일봉 차트의 그 시점 PER·PSR
 - EPS 태그가 없는 기업은 `순이익 TTM ÷ 희석주식수 TTM` 으로 대체
+
+### 금리 (기준금리 · 10년물 · 1년물)
+
+- 원천: FRED 공개 CSV — `https://fred.stlouisfed.org/graph/fredgraph.csv?id={ID}`
+  - `DFEDTARU` / `DFEDTARL` — 연준 기준금리 목표범위 상단·하단 (%)
+  - `DGS10` / `DGS1` / `DGS2` — 미 재무부 국채 10년물·1년물·2년물 일별 금리 (%)
+- 화면 구성: 상단 KPI 3개(기준금리 · 10년물 · 1년물) → 연도별(5년) / 월별(1년) 비교표 → `10Y−1Y`·`2년물` 참고 열
+- 표 값은 각 연도·월의 마지막 거래일 종가, 2026년은 최신 관측일
+- 생성: `python3 build/build_rates.py` → `build/rates_data.json`, `--embed` 로 `index.html` 의 `<script id="fvrates">` 교체
+- 서버가 FRED 에 닿지 못하면 저장소의 `rates.json`(같은 코드로 받아 둔 시드)을 그대로 응답
 
 ### 주가
 
