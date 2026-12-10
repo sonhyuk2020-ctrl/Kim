@@ -1132,6 +1132,20 @@ def _best_rows(fs, chain, fn):
     return best[0], best[1], best[2]
 
 
+def ttm_merge(fs, chain):
+    """체인의 모든 태그에서 분기 TTM 값을 모아 end→값 사전을 만든다.
+
+    앞 태그 우선. 하나의 태그만 골라 쓰면 태그 전환기나 빈 분기가 구멍으로 남는데,
+    FCF 비율처럼 현금흐름표·매출을 같이 녹여야 하는 계산에서 그 구멍을 메운다.
+    """
+    out = {}
+    for tag, kind in chain:
+        for r in ttm_rows(fs, tag, fs.unit(kind)):
+            if r["end"] not in out:
+                out[r["end"]] = r["val"]
+    return out
+
+
 def build_ttm(fs, splits, fy, shares_fallback):
     cutoff = (date.today() - timedelta(days=365 * TTM_YEARS)).isoformat()
 
@@ -1139,6 +1153,9 @@ def build_ttm(fs, splits, fy, shares_fallback):
     _, _, sh_rows = _best_rows(fs, fs.chains["shares"], ttm_rows)
     _, _, ni_rows = _best_rows(fs, fs.chains["ni"], ttm_rows)
     _, _, eps_rows = _best_rows(fs, fs.chains["eps"], ttm_rows)
+    ocf_map = ttm_merge(fs, fs.chains["ocf"])
+    cap_map = ttm_merge(fs, fs.chains["capex"])
+    fcf_rev_map = ttm_merge(fs, fs.chains["rev"])
 
     if not eps_rows and ni_rows and sh_rows:
         # EPS 태그가 없는 기업(예: ABNB)은 순이익 ÷ 희석주식수로 대체
@@ -1192,13 +1209,34 @@ def build_ttm(fs, splits, fy, shares_fallback):
         revps = rev / shr_a if shr_a else None
         if revps is None or revps <= 0:
             continue
+        ocf, cap = ocf_map.get(end), cap_map.get(end)
+        rev_fcf = fcf_rev_map.get(end) or rev
+        fcf_ratio = None
+        if ocf is not None and rev_fcf:
+            fcf_ratio = round((ocf - (cap or 0)) / rev_fcf * 100, 2)
         out.append({
             "end": end, "filed": filed,
             "eps": round(eps_a, 4),
             "revPS": round(revps, 4),
             "epsEx": None,
+            "fcfRatio": fcf_ratio,
         })
     return out
+
+
+def attach_ttm_fcf(fs, ttm):
+    """이미 만들어진 분기 TTM 행에 FCF 비율(OCF−CapEx ÷ 매출 %)만 덧붙인다(내장 종목 보강용)."""
+    if not ttm:
+        return
+    ocf_map = ttm_merge(fs, fs.chains["ocf"])
+    cap_map = ttm_merge(fs, fs.chains["capex"])
+    rev_map = ttm_merge(fs, fs.chains["rev"])
+    for t in ttm:
+        end = t.get("end")
+        o, r, c = ocf_map.get(end), rev_map.get(end), cap_map.get(end)
+        if o is None or not r:
+            continue
+        t["fcfRatio"] = round((o - (c or 0)) / r * 100, 2)
 
 
 # ----------------------------------------------------------------------------
@@ -1502,6 +1540,14 @@ def _from_builtin(b, prices, subs, warnings):
     company["px1"] = px1
     company["v5"] = build_v5(px5, ann_points)
     ttm = company.get("ttm") or []
+    if ttm and any("fcfRatio" not in t for t in ttm):
+        try:
+            cik = re.sub(r"[^0-9]", "", str(company.get("cik") or ""))
+            facts = get_facts(int(cik)) if cik else None
+            if facts:
+                attach_ttm_fcf(FactSet(facts), ttm)
+        except Exception as e:
+            log("내장 종목 TTM FCF 계산 실패", company.get("ticker"), e)
     company["v1"] = build_v1(px1, ttm)
     return company
 
