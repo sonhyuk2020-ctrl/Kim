@@ -759,17 +759,32 @@ function renderSankey(){
     const x = isFirst ? n.x-8 : n.x+nW+7;
     labels.push({col, x, anchor: isFirst?'end':'start', desired: n.y+Math.max(6,n.h/2)-1, node:n});
   }));
-  const gap2 = mob?23:26, gap3 = mob?30:32;
+  const gap2 = mob?23:26, gap3 = mob?35:40;
   const byColL = Array.from({length:NCOL}, ()=>[]);
   labels.forEach(l=>byColL[l.col].push(l));
   byColL.forEach(arr => {
     arr.sort((a,b2)=>a.desired-b2.desired);
-    const gapMin = arr.some(l=>l.node.yoyStr) ? gap3 : gap2;
-    const top = padT+2, bot = H - padB - 2;
-    arr.forEach((l,i)=>{ if(i===0) l.y = Math.max(top+7, l.desired); else l.y = Math.max(arr[i-1].y+gapMin, l.desired); });
-    const over = arr[arr.length-1].y - bot;
+    const n = arr.length;
+    const three = arr.some(l=>l.node.yoyStr);
+    const need = three ? gap3 : gap2;
+    const topY = padT + 2 + 9;                       // 첫 줄(이름)이 잘리지 않을 최소 y
+    const botY = H - padB - 2 - (three ? 20 : 8);     // 마지막 줄(요Y)이 넘지 않을 최대 y
+    const avail = Math.max(10, botY - topY);
+    if(n > 1 && (n-1)*need > avail){
+      // 자리가 모자라면 노드 위치를 따르지 않고 위→아래 균등 배치(간격은 좁혀지되 겹치지 않게)
+      const gp = avail/(n-1);
+      arr.forEach((l,i)=>{ l.y = topY + i*gp; });
+      return;
+    }
+    arr.forEach((l,i)=>{ l.y = i===0 ? Math.max(topY, l.desired) : Math.max(arr[i-1].y+need, l.desired); });
+    const over = arr[n-1].y - botY;
     if(over>0) arr.forEach(l=>{ l.y -= over; });
-    if(arr.length && arr[0].y < top+7){ const d = top+7-arr[0].y; arr.forEach(l=>{ l.y += d; }); }
+    if(arr[0].y < topY){ const d = topY - arr[0].y; arr.forEach(l=>{ l.y += d; }); }
+    // 위로 당겼다가 아래로 밀어 다시 넘치는 경우 → 균등 배치로 확정
+    if(arr[n-1].y > botY + 0.5){
+      const gp = avail/(n-1 || 1);
+      arr.forEach((l,i)=>{ l.y = topY + i*gp; });
+    }
   });
   const lg = el('g',{},svg);
   byColL.forEach(arr => arr.forEach(l => {
@@ -782,7 +797,7 @@ function renderSankey(){
     const vv = fitText(vstr, maxW, valSize, 600);
     txt(lg, l.x, l.y-4, nm, {anchor:l.anchor, size:nameSize, weight:650, fill:'#0f172a', halo:3});
     txt(lg, l.x, l.y+7, vv, {anchor:l.anchor, size:valSize, weight:600, fill:'#64748b', halo:3});
-    if(n.yoyStr) txt(lg, l.x, l.y+(mob?15.5:17.5), fitText(n.yoyStr, maxW, yoySize, 700), {anchor:l.anchor, size:yoySize, weight:750, fill:n.yoyCol, halo:3});
+    if(n.yoyStr) txt(lg, l.x, l.y+(mob?14.5:16), fitText(n.yoyStr, maxW, yoySize, 700), {anchor:l.anchor, size:yoySize, weight:750, fill:n.yoyCol, halo:3});
     const cy = n.y + Math.max(2.5,n.h)/2;
     if(Math.abs(cy - l.y) > 5){
       const from = isFirst ? l.x+2 : l.x-4;
