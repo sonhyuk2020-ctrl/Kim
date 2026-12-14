@@ -1360,6 +1360,54 @@ def _safe_ticker(t):
     return re.sub(r"[^A-Z0-9.\-]", "", (t or "").upper())[:12]
 
 
+# 내장 종목 별칭 — RMS·HERMES·에르메스 로도 RMS.PA 가 열리게 한다.
+ALIASES = {
+    "RMS": "RMS.PA", "RMSPA": "RMS.PA", "RMS.PA": "RMS.PA",
+    "HERMES": "RMS.PA", "HERMÈS": "RMS.PA", "HERMESPA": "RMS.PA",
+    "에르메스": "RMS.PA", "에르메스인터내셔널": "RMS.PA",
+}
+
+
+def resolve_alias(ticker):
+    t = (ticker or "").strip().upper()
+    if not t:
+        return t, None
+    if t in ALIASES:
+        return ALIASES[t], ALIASES[t] if ALIASES[t] != t else None
+    flat = re.sub(r"[\s.]", "", t)
+    for k, v in ALIASES.items():
+        if re.sub(r"[\s.]", "", k) == flat:
+            return v, v if v != t else None
+    return t, None
+
+
+def builtin_search(q, limit=10):
+    """내장 종목(티커·이름·별칭)을 /api/tickers 결과 앞에 붙일 목록으로 돌려준다."""
+    up = (q or "").strip().upper()
+    if not up:
+        return []
+    flat = re.sub(r"[\s.]", "", up)
+    ranked = []
+    for t, c in (load_builtin() or {}).items():
+        name = str(c.get("name") or "")
+        short = str(c.get("short") or "")
+        alias = str(c.get("alias") or "")
+        hay = " ".join([t, name, short, alias]).upper()
+        if up == t or up in [a.strip().upper() for a in alias.split(",") if a.strip()]:
+            rank = 0
+        elif t.startswith(up) or short.upper() == up:
+            rank = 1
+        elif up in hay:
+            rank = 2
+        elif flat and flat in re.sub(r"[\s.]", "", hay):
+            rank = 3
+        else:
+            continue
+        ranked.append((rank, t, {"t": t, "name": name or t, "cik": c.get("cik")}))
+    ranked.sort(key=lambda r: (r[0], r[1]))
+    return [r[2] for r in ranked[:limit]]
+
+
 _company_locks = {}
 _company_guard = threading.Lock()
 
@@ -1374,6 +1422,7 @@ def _company_lock(t):
 
 
 def build_company(ticker, force=False, refresh_prices=False):
+    ticker, aliased = resolve_alias(ticker)
     ticker = ticker.strip().upper()
     if not ticker:
         raise ToolError(400, "티커를 입력하세요.")
@@ -1519,7 +1568,7 @@ def _title_case(s):
 
 
 def _from_builtin(b, prices, subs, warnings):
-    """내장 5개 기업: 부문 매출·주석 보강값은 그대로, 주가·밸류에이션만 최신화."""
+    """내장 기업: 부문 매출·주석 보강값은 그대로, 주가·밸류에이션만 최신화."""
     company = json.loads(json.dumps(b))     # deep copy
     fy = company.get("fy") or []
     splits = prices.get("splits") or []
@@ -1624,7 +1673,11 @@ class Handler(BaseHTTPRequestHandler):
                     limit = 12
                 items = [{"t": r["t"], "name": r["name"], "cik": r["cik"]}
                          for r in TICKERS.search(q, max(1, min(limit, 40)))]
-                self._json({"ok": True, "items": items, "total": TICKERS.count()})
+                if q.strip():
+                    extra = builtin_search(q, limit)
+                    seen = {x["t"] for x in extra}
+                    items = extra + [x for x in items if x["t"] not in seen]
+                self._json({"ok": True, "items": items[:limit], "total": TICKERS.count()})
                 return
             if path == "/api/screener":
                 sp = os.path.join(BASE_DIR, "screener.json")
