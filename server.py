@@ -1385,8 +1385,10 @@ def build_ttm(fs, splits, fy, shares_fallback):
         ocf, cap = ocf_map.get(end), cap_map.get(end)
         rev_fcf = fcf_rev_map.get(end) or rev
         fcf_ratio = None
-        if ocf is not None and rev_fcf:
-            fcf_ratio = round((ocf - (cap or 0)) / rev_fcf * 100, 2)
+        # CapEx 태그가 없는 기업(은행 등)은 FCF 자체가 성립하지 않는다 — 0으로 메우면
+        # OCF를 그대로 FCF처럼 보여 주게 되므로 비워 둔다(연간 표의 FCF 규칙과 동일).
+        if ocf is not None and rev_fcf and cap is not None:
+            fcf_ratio = round((ocf - cap) / rev_fcf * 100, 2)
         out.append({
             "end": end, "filed": filed,
             "eps": round(eps_a, 4),
@@ -1407,9 +1409,10 @@ def attach_ttm_fcf(fs, ttm):
     for t in ttm:
         end = t.get("end")
         o, r, c = ocf_map.get(end), rev_map.get(end), cap_map.get(end)
-        if o is None or not r:
+        # CapEx가 없으면 FCF 비율도 없다(은행 등) — OCF를 FCF로 둔갑시키지 않는다.
+        if o is None or not r or c is None:
             continue
-        t["fcfRatio"] = round((o - (c or 0)) / r * 100, 2)
+        t["fcfRatio"] = round((o - c) / r * 100, 2)
 
 
 # ----------------------------------------------------------------------------

@@ -582,7 +582,7 @@ function renderHead(){
       <div class="kpi px"><em>종가</em><b class="num">${last?usd(last[1]):'—'}</b><div style="font-size:10.5px;font-weight:650" class="${chg==null?'':(chg>=0?'up':'down')}">${chg==null?'주가 미입력':(chg>=0?'▲':'▼')+' '+Math.abs(chgp).toFixed(2)+'%'}</div></div>
       <div class="kpi"><em>PER (TTM)</em><b class="num">${v1[0]?mult(v1[0],1):'—'}</b></div>
       <div class="kpi"><em>PSR (TTM)</em><b class="num">${v1[1]?mult(v1[1]):'—'}</b></div>
-      <div class="kpi"><em>FCF 마진 '${L.label.replace('FY','')}</em><b class="num">${pctf(L.fcfRatio)}</b></div>
+      <div class="kpi"><em>FCF 마진 ${L.label.replace('FY','')}</em><b class="num">${pctf(L.fcfRatio)}</b></div>
     </div>`;
   document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x.dataset.t === S.t));
 }
@@ -889,10 +889,16 @@ function moneyPS(v){ return v==null ? '—' : csym() + v.toLocaleString('en-US',
 function renderTable(){
   const c = cur(), fy = c.fy, n = fy.length;
   const rows = [];
+  /* 회사가 따로 공시하는 FCF — 사이트 기본값(OCF−CapEx)과 숫자가 달라 한 줄 더 보여 준다 */
+  const FCFCO = {
+    META: {n:'FCF (회사 정의)', sn:'FCF(회사)', why:'OCF − 순CapEx − 금융리스 원금 상환', gap:'두 값의 차이는 금융리스 원금 상환액입니다'},
+    'RMS.PA': {n:'FCF (회사 발표 조정)', sn:'FCF(조정)', why:'운전자본 변동·IFRS16 리스 상환 반영', gap:'두 값의 차이는 운전자본 변동과 IFRS16 리스 상환 반영분입니다'}
+  };
+  const fco = FCFCO[c.ticker];
   ROWS.forEach(r => {
     rows.push(r);
     if(PSROWS[r.k]) rows.push({k:r.k+'PS', n:PSROWS[r.k], sn:PSROWS[r.k], f:moneyPS, sub:true, base:r.k});
-    if(r.k==='fcf' && c.ticker==='META' && fy[0].fcfCo!=null) rows.push({k:'fcfCo', n:'FCF (회사 정의)', sn:'FCF(회사)', f:money});
+    if(r.k==='fcf' && fco && fy.some(f=>f.fcfCo!=null)) rows.push({k:'fcfCo', n:fco.n, sn:fco.sn, f: c.ticker==='RMS.PA' ? (v=>money(v,2)) : money, hint:fco.why});
   });
   const getV = (r,f) => r.sub ? psVal(f, r.base) : (f ? f[r.k] : null);
   const hdr = fy.map(f=>`<th>${f.label}<br><span style="font-weight:500;font-size:9.5px">${krwdate(f.end)}</span></th>`).join('');
@@ -902,7 +908,7 @@ function renderTable(){
     const cg = cagrOf(vals,3);
     const isRatio = r.k==='fcfRatio';
     const ppv = isRatio && vals.length>3 && vals[vals.length-1]!=null && vals[vals.length-4]!=null ? vals[vals.length-1]-vals[vals.length-4] : null;
-    html += `<tr${r.sub?' class="sub"':''}><td>${r.n}</td>`;
+    html += `<tr${r.sub?' class="sub"':''}${r.hint?` title="${r.hint}"`:''}><td>${r.n}</td>`;
     fy.forEach((f,i)=>{
       const v = getV(r,f);
       const pv = i>0 ? getV(r, fy[i-1]) : null;
@@ -945,8 +951,8 @@ function renderTable(){
   });
   $('#mcards').innerHTML = mc;
   $('#tfoot').innerHTML = `<b>출처</b> ${c.src||'SEC EDGAR 10-K 연결재무제표'} (${c.ticker}, ${fy[0].label}~${fy[n-1].label}) · <b>FCF</b> = OCF − CapEx(유형자산 취득)`
-    + (c.ticker==='META' ? ` · 회사 정의 FCF = OCF − 순CapEx − 금융리스 원금 상환(연도별 ${fy.map(f=>money0(f.finLease)).join(', ')})` : '')
-    + (c.ticker==='RMS.PA' ? ` · 회사 발표 '조정 FCF'(운전자본 변동·IFRS16 리스 상환 반영) = ${fy.map(f=>money(f.fcfCo,2)).join(', ')}` : '');
+    + (c.ticker==='META' ? ` · 금융리스 원금 상환액(연도별 ${fy.map(f=>money(f.finLease)).join(', ')})` : '')
+    + (fco ? `<br><b>FCF 두 가지 기준</b> 위쪽 FCF는 OCF에서 유형자산 취득(CapEx)만 뺀 사이트 기본값이고, ${fco.n.replace(/^FCF \(|\)$/g,'')} FCF는 회사가 쓰는 기준(${fco.why})이라 금액이 다릅니다 — ${fco.gap}. <b>FCF 비율과 실적 그래프는 사이트 기본 FCF 기준</b>입니다.` : '');
 }
 
 /* ============================================================ bars */
@@ -965,7 +971,7 @@ function renderBars(){
     requestAnimationFrame(()=>drawBars(wrap, fy, d));
   });
   $('#bfoot').innerHTML = `<b>기준</b> ${c.src||'SEC 10-K 연결'} · 막대 위 수치는 해당 연도 값, 색이 있는 작은 숫자는 전년 대비 증감률(YoY). FCF 비율은 %p 차이.`
-    + (c.ticker==='META'? ' META는 회사 정의 FCF 기준입니다.' : '');
+    + (c.ticker==='META'? ' META 막대의 FCF는 OCF − CapEx(사이트 기본) 기준이며, 회사 정의 FCF(금융리스 원금 상환까지 차감)는 실적 표에 함께 있습니다.' : '');
 }
 function drawBars(wrap, fy, d){
   const W = Math.max(240, wrap.clientWidth), H = isMobile()?230:250;
@@ -1112,7 +1118,8 @@ function fcfRatioOf(r){
   if(!r) return null;
   if(typeof r.fcfRatio==='number' && isFinite(r.fcfRatio)) return r.fcfRatio;
   if(r.fcf!=null && r.rev) return r.fcf/r.rev*100;
-  if(r.ocf!=null && r.rev) return (r.capex!=null? r.ocf-r.capex : r.ocf)/r.rev*100;
+  /* CapEx가 없는 기업(은행 등)은 FCF가 성립하지 않으므로 OCF로 대신하지 않는다 */
+  if(r.ocf!=null && r.capex!=null && r.rev) return (r.ocf-r.capex)/r.rev*100;
   return null;
 }
 function fcfBand(c, mode, dates){
@@ -1152,7 +1159,10 @@ function renderVal(){
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.innerHTML='';
   const per = vv.map(a=>a?a[0]:null), psr = vv.map(a=>a?a[1]:null);
   const ex = mode==='1y' ? vv.map(a=>a?a[2]:null) : null;
-  const fcfb = S.fcf ? fcfBand(c, mode, dates) : null;
+  const fcfAll = fcfBand(c, mode, dates);
+  const fcfb = S.fcf ? fcfAll : null;
+  /* FCF가 성립하지 않는 종목(은행 등)은 토글 자체를 숨긴다 */
+  const ftogEl = $('#ftog'); if(ftogEl) ftogEl.style.display = fcfAll.some(v=>v!=null) ? '' : 'none';
   if(!dates.length){
     txt(svg, W/2, H/2, '주가 데이터가 없습니다', {anchor:'middle', size:12, fill:'#94a3b8'});
     $('#vlegend').innerHTML=''; $('#vfoot').innerHTML=''; return;
@@ -1205,7 +1215,9 @@ function renderVal(){
     el('line',{x1:ml,y1:yy,x2:ml+pw,y2:yy,stroke:C.grid,'stroke-width':1},svg);
     txt(svg, ml-7, yy+3.5, lf(t), {anchor:'end', size:9, fill:'#94a3b8'});
   });
-  txt(svg, ml-7, mt-5, left.k==='price'?'주가('+csym()+')':(left.k==='per'?'PER(x)':(left.k==='psr'?'PSR(x)':'FCF(%)')), {anchor:'end', size:8.5, weight:750, fill:left.color});
+  /* 좁은 화면에서는 왼쪽 제목이 x=0보다 밖으로 나가 잘리므로 안쪽에서 시작한다 */
+  const ltitle = left.k==='price'?'주가('+csym()+')':(left.k==='per'?'PER(x)':(left.k==='psr'?'PSR(x)':'FCF(%)'));
+  txt(svg, isMobile()?2:ml-7, mt-5, ltitle, {anchor:isMobile()?'start':'end', size:8.5, weight:750, fill:left.color});
   if(!isMobile()){
     let rci = 0;
     usable.slice(1).forEach(s2=>{
