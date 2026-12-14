@@ -1694,7 +1694,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True, "data": build_rates(force=force)})
                 return
             if path.startswith("/api/company/"):
-                ticker = _safe_ticker(path[len("/api/company/"):])
+                raw = path[len("/api/company/"):]
+                ticker = _safe_ticker(resolve_alias(raw)[0] or raw)
                 if not ticker:
                     self._error(400, "티커가 필요합니다.")
                     return
