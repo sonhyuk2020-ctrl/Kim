@@ -14,6 +14,7 @@ Python 3.8+ 표준 라이브러리만 사용합니다. (pip install 불필요)
   GET  /api/tickers?q=appl     미국 상장사 티커·회사명 자동완성 (SEC EDGAR 목록, 24h 캐시)
   GET  /api/company/AAPL       연간 5개년 실적 + 분기 TTM 밸류에이션 + 주가 (15분 캐시)
   GET  /api/rates              미국 기준금리·국채 10년물·1년물 추이 (5년 주별 + 1년 일별, 6h 캐시)
+  GET  /api/rates?market=eu    프랑스·유로존 금리 — ECB 예금·주요재융자금리 + 프랑스 국채 TEC 1·2·10년 (12h 캐시)
 
 데이터 출처
   · SEC EDGAR company_tickers.json      미국 등록 상장사 목록
@@ -21,12 +22,16 @@ Python 3.8+ 표준 라이브러리만 사용합니다. (pip install 불필요)
   · SEC EDGAR submissions                업종(SIC)·결산월·거래소
   · Yahoo Finance chart API              5년 주봉 / 1년 일봉 종가, 액면분할
   · FRED (미 재무부 국채금리·연준 기준금리)  기준금리 목표범위, 1·2·10년물 일별 금리
+  · FRED ECBDFR·ECBMRRFR (ECB)            유로존 예금금리·주요 재융자금리
+  · Banque de France Webstat FM (TEC)     프랑스 국채 상수만기금리 1·2·10년
 """
 from __future__ import annotations
 
 import argparse
 import bisect
+import csv
 import gzip
+import io
 import json
 import os
 import re
@@ -310,6 +315,174 @@ def build_rates(force=False):
                 "built": datetime.now().strftime("%Y-%m-%d %H:%M")}
         _write_cache(path, data)
         return data
+
+
+# ----------------------------------------------------------------------------
+# 프랑스·유로존 금리 (ECB 정책금리 + Banque de France 프랑스 국채 TEC)
+#   · 정책금리 : FRED ECBDFR(예금금리) · ECBMRRFR(주요 재융자금리) — ECB 원자료
+#   · 국채금리 : Banque de France Webstat FM 의 프랑스 국채 상수만기금리(TEC) 1·2·10년
+#     (FM.D.FR.EUR.FR2.BB.FRMOYTEC1/2/10.HSTA)
+# ----------------------------------------------------------------------------
+BDF_FM_CSV = "https://webstat.banque-france.fr/export/csv/fr/catalogue/fm"
+TEC_SERIES = {"FM.D.FR.EUR.FR2.BB.FRMOYTEC1.HSTA": "y1",
+              "FM.D.FR.EUR.FR2.BB.FRMOYTEC2.HSTA": "y2",
+              "FM.D.FR.EUR.FR2.BB.FRMOYTEC10.HSTA": "y10"}
+RATES_FR_TTL = 12 * 3600
+_rates_fr_lock = threading.Lock()
+_fr_bg = {"running": False}
+FR_SRC = "ECB(정책금리) · Banque de France(프랑스 국채 TEC 1·2·10년)"
+FR_META = {"title": "프랑스·유로존 금리",
+           "pol": "ECB 예금금리 (Deposit Facility Rate)",
+           "polShort": "ECB 예금금리",
+           "polNote": "ECB 정책금리",
+           "y1": "프랑스 1년물 (TEC 1년·BTF)",
+           "y10": "프랑스 10년물 (TEC 10년·OAT)"}
+
+
+def _bdf_tec():
+    """Banque de France Webstat FM CSV(약 54MB)를 스트리밍으로 읽어 TEC 1·2·10년만 남긴다."""
+    req = urllib.request.Request(BDF_FM_CSV)
+    out = {v: {} for v in TEC_SERIES.values()}
+    with urllib.request.urlopen(req, timeout=240) as r:
+        text = io.TextIOWrapper(r, encoding="utf-8-sig", newline="")
+        rd = csv.reader(text, delimiter=";")
+        hdr = next(rd)
+        ki, ti, vi = hdr.index("series_key"), hdr.index("time_period_start"), hdr.index("obs_value")
+        for row in rd:
+            k = row[ki]
+            if k not in TEC_SERIES:
+                continue
+            v = row[vi].strip()
+            if not v:
+                continue
+            try:
+                out[TEC_SERIES[k]][row[ti]] = float(v.replace(",", "."))
+            except ValueError:
+                pass
+    if not out["y10"]:
+        raise ToolError(502, "Banque de France 프랑스 국채금리 데이터가 비어 있습니다")
+    return out
+
+
+def build_rates_fr(force=False):
+    """프랑스 국채(TEC)·ECB 정책금리 추이 — build_rates()와 같은 구조로 돌려준다.
+
+    54MB CSV 를 매번 받아 오므로, 요청은 저장된 스냅샷으로 바로 응답하고
+    실제 갱신은 핸들러가 띄우는 배경 스레드에서 한다.
+    """
+    path = os.path.join(CACHE_DIR, "rates-fr.json")
+    seed_path = os.path.join(BASE_DIR, "rates-fr.json")
+    if not force:
+        cached = _read_cache(path, RATES_FR_TTL)
+        if cached and cached.get("kpi"):
+            return cached
+        if os.path.isfile(seed_path):
+            try:
+                with open(seed_path, encoding="utf-8") as f:
+                    return json.load(f)
+            except (OSError, ValueError):
+                pass
+    with _rates_fr_lock:
+        if not force:
+            cached = _read_cache(path, RATES_FR_TTL)
+            if cached and cached.get("kpi"):
+                return cached
+        try:
+            ff = _fred_csv("ECBDFR")
+            mro = _fred_csv("ECBMRRFR")
+            s = _bdf_tec()
+        except Exception:
+            # 오프라인·차단·시간 초과 → 같은 코드로 받아 둔 기본 스냅샷으로 응답한다.
+            if os.path.isfile(seed_path):
+                with open(seed_path, encoding="utf-8") as f:
+                    return json.load(f)
+            raise
+        days = sorted(s["y10"])
+        last_day = days[-1]
+
+        def row(d):
+            return {"date": d,
+                    "ff": _r2(_on_or_before(ff, d)),
+                    "mro": _r2(_on_or_before(mro, d)),
+                    "y1": _r2(_on_or_before(s["y1"], d)),
+                    "y2": _r2(_on_or_before(s["y2"], d)),
+                    "y10": _r2(_on_or_before(s["y10"], d))}
+
+        annual = []
+        for yr in range(int(last_day[:4]) - 5, int(last_day[:4]) + 1):
+            cand = [d for d in days if d[:4] == str(yr)]
+            if not cand:
+                continue
+            r = row(cand[-1])
+            r["label"] = str(yr)
+            r["ytd"] = (yr == int(last_day[:4]))
+            annual.append(r)
+
+        monthly = []
+        y0, m0 = int(last_day[:4]), int(last_day[5:7])
+        months = []
+        for k in range(13):
+            y, m = y0, m0 - k
+            while m <= 0:
+                m += 12
+                y -= 1
+            months.append("%04d-%02d" % (y, m))
+        for mo in reversed(months):
+            cand = [d for d in days if d[:7] == mo]
+            if not cand:
+                continue
+            r = row(cand[-1])
+            r["label"] = mo
+            r["mtd"] = (mo == last_day[:7])
+            monthly.append(r)
+
+        weekly, by_week = [], {}
+        start = (datetime.strptime(last_day, "%Y-%m-%d") - timedelta(days=5 * 365 + 8)).strftime("%Y-%m-%d")
+        for d in days:
+            if d < start:
+                continue
+            by_week[datetime.strptime(d, "%Y-%m-%d").strftime("%G-%V")] = d
+        for wk in sorted(by_week):
+            r = row(by_week[wk])
+            weekly.append([r["date"], r["ff"], r["y1"], r["y10"], r["y2"]])
+
+        one_year_ago = (datetime.strptime(last_day, "%Y-%m-%d") - timedelta(days=370)).strftime("%Y-%m-%d")
+        daily = []
+        for d in days:
+            if d < one_year_ago:
+                continue
+            r = row(d)
+            daily.append([r["date"], r["ff"], r["y1"], r["y10"], r["y2"]])
+
+        k = row(last_day)
+        data = {"src": FR_SRC, "market": "FR", "meta": FR_META,
+                "asOf": last_day, "asOfFF": max(ff) if ff else last_day,
+                "kpi": {"date": last_day, "ff": k["ff"], "mro": k["mro"],
+                        "y1": k["y1"], "y2": k["y2"], "y10": k["y10"]},
+                "annual": annual, "monthly": monthly,
+                "weekly": weekly, "daily": daily,
+                "built": datetime.now().strftime("%Y-%m-%d %H:%M")}
+        _write_cache(path, data)
+        return data
+
+
+def _rates_fr_background():
+    """첫 요청을 54MB 다운로드로 붙잡지 않도록 배경에서 한 번만 갱신한다."""
+    with _rates_fr_lock:
+        if _fr_bg["running"]:
+            return
+        _fr_bg["running"] = True
+
+    def run():
+        try:
+            build_rates_fr(force=True)
+            log("프랑스 금리 갱신 완료")
+        except Exception as e:
+            log("프랑스 금리 갱신 실패", str(e)[:200])
+        finally:
+            _fr_bg["running"] = False
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 # ----------------------------------------------------------------------------
@@ -1691,6 +1864,19 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/rates":
                 force = (qs.get("refresh") or ["0"])[0] in ("1", "true", "yes")
+                mk = ((qs.get("market") or qs.get("country") or ["us"])[0] or "us").lower()
+                if mk in ("eu", "fr", "eur", "eurozone", "france"):
+                    data = build_rates_fr(force=force)
+                    cache_age = None
+                    try:
+                        cache_age = time.time() - os.path.getmtime(os.path.join(CACHE_DIR, "rates-fr.json"))
+                    except OSError:
+                        pass
+                    # 스냅샷으로 응답했으면(12시간 지난 캐시·기본값) 배경에서 최신값을 받아 둔다.
+                    if cache_age is None or cache_age > RATES_FR_TTL:
+                        _rates_fr_background()
+                    self._json({"ok": True, "data": data})
+                    return
                 self._json({"ok": True, "data": build_rates(force=force)})
                 return
             if path.startswith("/api/company/"):

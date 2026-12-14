@@ -19,6 +19,7 @@
 | `GET /api/health` | 서버 상태·상장사 수 |
 | `GET /screener.json` · `GET /api/screener` | 나스닥 스크리너 7,372종목 경량 JSON (약 590KB, 5분 캐시) |
 | `GET /api/rates` | 미국 기준금리 목표범위 · 국채 10년물 · 1년물(2년물 참고) 추이 — 5년 주별·1년 일별·연도별·월별 (6시간 캐시) |
+| `GET /api/rates?market=eu` | 프랑스·유로존 — ECB 예금금리·주요 재융자금리(MRO) + 프랑스 국채 TEC 1년·2년·10년 추이 (12시간 캐시, 실패 시 `rates-fr.json` 시드) |
 
 ### 캐시 (`cache/`)
 
@@ -29,7 +30,8 @@
 | `sub/CIK##########.json.gz` (업종·결산월·거래소) | 7일 |
 | `company/{TICKER}.json.gz` (완성된 조회 결과) | 15분 |
 | `fx/{CUR}.json.gz` (환율) | 6시간 |
-| `rates.json` (금리 시계열) | 6시간 |
+| `rates.json` (미국 금리 시계열) | 6시간 |
+| `rates-fr.json` (프랑스·유로존 금리 시계열) | 12시간 |
 
 ### 5개년 연간 재무
 
@@ -74,6 +76,7 @@
 - 표 값은 각 연도·월의 마지막 거래일 종가, 2026년은 최신 관측일
 - 생성: `python3 build/build_rates.py` → `build/rates_data.json`, `--embed` 로 `index.html` 의 `<script id="fvrates">` 교체
 - 서버가 FRED 에 닿지 못하면 저장소의 `rates.json`(같은 코드로 받아 둔 시드)을 그대로 응답
+- 유로(EUR) 종목은 `market=eu` 로 **프랑스·유로존 금리**를 쓴다. 유로존 정책금리는 ECB 예금금리(`ECBDFR`)를 기준으로 쓰고 주요 재융자금리(`ECBMRRFR`)를 참고값(MRO)으로 함께 표시한다. 프랑스 국채는 Banque de France Webstat FM 데이터셋의 **상수만기금리(TEC)** 1·2·10년(`FM.D.FR.EUR.FR2.BB.FRMOYTEC1/2/10.HSTA`)이며, 1년물은 BTF, 10년물은 OAT 기준 금리다. 54MB CSV를 12시간마다 스트리밍으로 받아 3개 계열만 남기고, 요청은 저장된 스냅샷으로 바로 응답한 뒤 배경에서 갱신한다.
 
 ### 주가
 
