@@ -1037,8 +1037,11 @@ const ff2 = r => r.ff!=null ? r.ff.toFixed(2)
 const ffTop = r => r.ff!=null ? r.ff : r.ffHi;
 const pp = v => v==null ? '—' : (v>=0?'+':'−') + Math.abs(v).toFixed(2);
 function rateRows(mode){ if(!RATES) return []; return (mode==='5y' ? RATES.weekly : RATES.daily) || []; }
-/* 종목 통화가 유로면 프랑스·유로존 금리, 그 외에는 미국 금리를 쓴다. */
-function ratesMarketOf(c){ return ((c && c.currency) || 'USD')==='EUR' ? 'FR' : 'US'; }
+/* 종목 통화가 유로이거나 파리(.PA) 상장이면 프랑스·유로존 금리, 그 외에는 미국 금리를 쓴다. */
+function ratesMarketOf(c){
+  const u = (c && c.currency) || 'USD', t = String((c && c.ticker) || '').toUpperCase();
+  return (u==='EUR' || /\.PA$/.test(t)) ? 'FR' : 'US';
+}
 function applyRates(){
   const mk = ratesMarketOf(cur());
   const data = mk==='FR' ? RATES_EU : RATES_US;
