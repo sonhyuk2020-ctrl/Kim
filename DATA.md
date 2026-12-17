@@ -17,7 +17,7 @@
 | `GET /api/company/{ticker}` | 5개년 연간 실적 + 분기 TTM 밸류에이션 + 주가 (15분 캐시) |
 | `GET /api/company/{ticker}?refresh=1` | 캐시를 무시하고 다시 조회 |
 | `GET /api/health` | 서버 상태·상장사 수 |
-| `GET /screener.json` · `GET /api/screener` | 나스닥 스크리너 7,350종목 경량 JSON (약 596KB, 5분 캐시) |
+| `GET /screener.json` · `GET /api/screener` | 나스닥 스크리너 7,371종목 경량 JSON (약 597KB, 5분 캐시) |
 | `GET /api/rates` | 미국 기준금리 목표범위 · 국채 10년물 · 1년물(2년물 참고) 추이 — 5년 주별·1년 일별·연도별·월별 (6시간 캐시) |
 | `GET /api/rates?market=eu` | 프랑스·유로존 — ECB 예금금리·주요 재융자금리(MRO) + 프랑스 국채 TEC 1년·2년·10년 추이 (12시간 캐시, 실패 시 `rates-fr.json` 시드) |
 
@@ -97,7 +97,7 @@
 - **`asOf`는 내려받은 날이 아니라 실제로 마감이 끝난 미국 장 세션 날짜**를 적는다. 나스닥 EOD 자료는 장 마감 뒤에도 직전 세션까지만 주는 시간대가 있어, 밤에 받은 파일이 하루 전 세션일 수 있다(2026-12-17 09시 KST 확인: 12/15 종가까지 제공).
 - 포맷: 열 지향 배열 (`rows: [symbol, name, lastSale, %chg, marketCap($M), volume, countryIdx, sectorIdx, industryIdx]`)
   + 섹터/국가/산업 사전(`sec`·`ct`·`ind`) + 워런트·유닛·권리증 행 인덱스(`w`), 행 순서는 원천 순서(티커 가나다), 화면은 시총 내림차순으로 시작
-- 1MB 이하(약 596KB) 유지, 브라우저는 50개씩 페이징해 렌더링
+- 1MB 이하(약 597KB) 유지, 브라우저는 50개씩 페이징해 렌더링
 - CSV를 새로 받으면 화면의 **CSV 올리기** 버튼으로도 같은 포맷을 만들 수 있다
 
 ## 3. 내장 6개 기업 데이터
