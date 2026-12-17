@@ -7,7 +7,7 @@
 
 포맷
 {
-  "asOf": "2026-12-01", "src": "...", "n": 7372,
+  "asOf": "2026-12-15", "src": "...", "n": 7350,
   "sec": ["", "Basic Materials", ...],   # 섹터 사전(0 = 미분류)
   "ct":  ["", "United States", ...],     # 국가 사전(0 = 미분류)
   "ind": ["", "Aluminum", ...],          # 산업 사전(0 = 미분류)
@@ -17,6 +17,7 @@
 }
 """
 import csv
+import datetime
 import json
 import os
 import re
@@ -46,12 +47,23 @@ def clean_name(n):
     return n[:128]
 
 
+def default_asof(path):
+    """CSV 파일이 마지막으로 저장된 시각을 미국 동부 날짜로 쓴다(내려받은 날).
+    실제 세션 날짜와 다를 수 있으니 모르면 세 번째 인자로 직접 넘긴다."""
+    ts = os.path.getmtime(path)
+    et = datetime.timezone(datetime.timedelta(hours=-5))
+    return datetime.datetime.fromtimestamp(ts, et).date().isoformat()
+
+
 def main():
     src = sys.argv[1] if len(sys.argv) > 1 else None
     out = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_OUT
+    asof = sys.argv[3] if len(sys.argv) > 3 else None
     if not src:
-        print("usage: build_screener.py <csv> [out.json]")
+        print("usage: build_screener.py <csv> [out.json] [asOf YYYY-MM-DD]")
         return 2
+    if not asof:
+        asof = default_asof(src)
     with open(src, encoding="utf-8-sig", newline="") as f:
         raw = list(csv.DictReader(f))
 
@@ -94,7 +106,7 @@ def main():
         rows.append(row)
 
     data = {
-        "asOf": "2026-12-01",
+        "asOf": asof,
         "src": os.path.basename(src),
         "n": len(rows),
         "sec": sec_d,
