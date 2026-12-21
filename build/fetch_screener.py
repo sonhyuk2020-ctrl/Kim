@@ -29,7 +29,24 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = ("https://api.nasdaq.com/api/screener/stocks"
        "?tableonly=true&limit=25000&offset=0&download=true")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+      "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36")
+# 2026-12-21: Akamai가 UA만으로는 응답을 보내지 않아(헤더만 보내고 타임아웃)
+# Chrome 클라이언트 힌트(sec-ch-ua·sec-fetch-*)까지 보내야 200이 온다.
+HEADERS = {
+    "User-Agent": UA,
+    "sec-ch-ua": '"Chromium";v="143", "Not A(Brand";v="24", "Google Chrome";v="143"',
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": '"Windows"',
+    "Accept": "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Origin": "https://www.nasdaq.com",
+    "Referer": "https://www.nasdaq.com/",
+    "sec-fetch-site": "same-site",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-dest": "empty",
+    "Cache-Control": "no-cache",
+    "Pragma": "no-cache",
+}
 WARRANT_RE = re.compile(r"\bwarrants?\b|\bunits?\b|\brights?\b|\bwarrant[s]?[, ]|\bwarrant$", re.I)
 
 
@@ -52,15 +69,7 @@ def clean_name(n):
 
 
 def fetch(url=API):
-    req = urllib.request.Request(url, headers={
-        "User-Agent": UA,
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Origin": "https://www.nasdaq.com",
-        "Referer": "https://www.nasdaq.com/",
-        "Cache-Control": "no-cache",
-        "Pragma": "no-cache",
-    })
+    req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=180) as r:
         body = r.read().decode("utf-8")
     j = json.loads(body)
