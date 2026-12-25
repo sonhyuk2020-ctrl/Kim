@@ -374,7 +374,7 @@ select.sel{height:32px;border:1px solid var(--line);border-radius:9px;background
     <div class="notice" id="notice"></div>
     <section class="thead" id="thead"></section>
     <nav class="tabs" id="tabs">
-      <button data-tab="screener"><span class="tl">📋 스크리너</span><span class="ts">📋 스크리너</span> <span class="cntc" id="scrN">(7,049)</span></button>
+      <button data-tab="screener"><span class="tl">📋 스크리너</span><span class="ts">📋 스크리너</span> <span class="cntc" id="scrN">(6,942)</span></button>
       <button data-tab="sankey"><span class="tl">손익 흐름도</span><span class="ts">손익 흐름</span></button>
       <button data-tab="table"><span class="tl">5개년 실적 표</span><span class="ts">실적표</span></button>
       <button data-tab="bars"><span class="tl">실적 그래프</span><span class="ts">그래프</span></button>
@@ -1776,7 +1776,7 @@ function scrRender(){
   if(!tb) return;
   if(SCR.state==='idle' || SCR.state==='loading'){
     th.innerHTML = '';
-    tb.innerHTML = '<tr><td style="text-align:center;padding:30px 12px;color:#64748b">스크리너 7,049개 불러오는 중…</td></tr>';
+    tb.innerHTML = '<tr><td style="text-align:center;padding:30px 12px;color:#64748b">스크리너 6,942개 불러오는 중…</td></tr>';
     pg.innerHTML = ''; return;
   }
   if(SCR.state==='err'){
