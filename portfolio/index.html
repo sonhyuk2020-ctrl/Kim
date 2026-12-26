@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>포트폴리오</title>
+<meta name="description" content="포트폴리오 — 미국·유럽 주식 매수 시점별 백테스트와 낙폭·연도별 수익률·종목 기여도.">
+<meta property="og:title" content="포트폴리오 — 주식 백테스트">
+<meta property="og:description" content="매수 종목·시점·금액을 넣으면 누적 자산 가치, 낙폭, 연도별 수익률, 종목별 성과·기여도를 벤치마크와 함께 바로 그려 주는 백테스트 앱.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://finviz-tool.onrender.com/portfolio">
+<meta property="og:site_name" content="포트폴리오">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="포트폴리오 — 주식 백테스트">
+<meta name="twitter:description" content="매수 종목·시점·금액을 넣으면 누적 자산 가치, 낙폭, 연도별 수익률, 종목별 성과·기여도를 벤치마크와 함께 바로 그려 주는 백테스트 앱.">
+<style>
+  :root {
+    --bg: #0b0f14;
+    --card: #121821;
+    --card-2: #171f2b;
+    --line: #232e3f;
+    --text: #e8eef6;
+    --muted: #8b9bb0;
+    --accent: #38bdf8;
+    --accent-2: #f59e0b;
+    --up: #34d399;
+    --dn: #f87171;
+    --pill: #1b2635;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f3f6fa;
+      --card: #ffffff;
+      --card-2: #f7f9fc;
+      --line: #dde5ee;
+      --text: #111827;
+      --muted: #5f6f82;
+      --accent: #0284c7;
+      --accent-2: #d97706;
+      --up: #059669;
+      --dn: #dc2626;
+      --pill: #eaf0f7;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+  .wrap {
+    max-width: 1120px; margin: 0 auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; padding: 2px 2px 12px;
+  }
+  h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .asof {
+    font-size: 11.5px; color: var(--muted);
+    background: var(--pill); border: 1px solid var(--line);
+    padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; padding: 14px; margin-bottom: 12px; min-width: 0;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  .card-title { font-size: 14.5px; font-weight: 700; margin: 0; }
+
+  /* Form */
+  .h-rows { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .h-row {
+    display: grid; grid-template-columns: 78px 1fr 94px 36px; gap: 6px; align-items: center;
+  }
+  @media (min-width: 600px) {
+    .h-row { grid-template-columns: 110px 1fr 130px 40px; gap: 8px; }
+  }
+  input, select {
+    width: 100%; min-height: 38px; padding: 0 9px;
+    background: var(--card-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; font-size: 13px;
+  }
+  .del-btn {
+    min-height: 38px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card-2); color: var(--muted); font-size: 16px; cursor: pointer;
+  }
+  .del-btn:hover { color: var(--dn); border-color: var(--dn); }
+  .opt-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    margin-bottom: 10px;
+  }
+  @media (min-width: 680px) { .opt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    min-height: 40px; padding: 0 14px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--card-2); color: var(--text);
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; flex: 1; min-width: 150px; }
+  .btn.primary:disabled { opacity: .6; }
+  .err { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--dn); padding: 8px 11px; border-radius: 10px; background: color-mix(in srgb, var(--dn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--dn) 40%, transparent); }
+  .err:empty { display: none; }
+
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px; margin-bottom: 12px;
+  }
+  @media (min-width: 680px) { .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 11px 13px; min-width: 0;
+  }
+  .kpi .k { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .kpi .v { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+  .kpi .s { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .up { color: var(--up); }
+  .dn { color: var(--dn); }
+
+  /* Chips & Charts */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    min-height: 30px; padding: 0 10px;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: var(--card-2); color: var(--muted);
+    font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+  .chip.on { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 16%, var(--card-2)); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  svg.chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+  .tip {
+    margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+    background: var(--card-2); border: 1px solid var(--line);
+    font-size: 12px; color: var(--muted); min-height: 34px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .tip strong { color: var(--text); }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; min-width: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.2px; }
+  th, td { padding: 8px 7px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 1; }
+  th { font-size: 11px; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  tr.tot td { background: var(--card-2); font-weight: 700; }
+  tr.tot td:first-child { background: var(--card-2); }
+
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  @media (min-width: 860px) { .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  footer { margin-top: 8px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>포트폴리오</h1>
+      <div class="sub">특정 시점 매수 백테스트 · 수익률 · MDD · 변동성</div>
+    </div>
+    <span class="asof mono" id="rangeBadge">-</span>
+  </header>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">매수 종목 설정</h2>
+      <span class="sub">티커 · 매수일 · 투자금액($)</span>
+    </div>
+    <div class="h-rows" id="holdingRows"></div>
+    <div class="opt-grid">
+      <div class="field"><label>종료일 (비우면 최신)</label><input class="mono" id="endDate" type="date" /></div>
+      <div class="field">
+        <label>비교 벤치마크</label>
+        <select id="benchSel">
+          <option value="^GSPC" selected>S&P 500 (^GSPC)</option>
+          <option value="SPY">SPY (배당포함 ETF)</option>
+          <option value="QQQ">QQQ (나스닥100)</option>
+          <option value="NONE">비교 안 함</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>수익률 기준</label>
+        <select id="priceMode">
+          <option value="adj" selected>배당재투자 (수정주가)</option>
+          <option value="cls">주가만 (배당 제외)</option>
+        </select>
+      </div>
+      <div class="field"><label>무위험수익률 (%)</label><input class="mono" id="rfRate" type="number" value="3.0" step="0.5" min="0" max="15" /></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="addRowBtn" type="button">+ 종목 추가</button>
+      <button class="btn primary" id="runBtn" type="button">계산 · 그래프 갱신</button>
+    </div>
+    <div class="err" id="errBox"></div>
+  </section>
+
+  <section class="kpi-grid" id="kpiGrid"></section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">누적 자산 가치 추이 ($)</h2>
+      <div class="chips">
+        <button class="chip on" id="scaleLin" type="button">선형</button>
+        <button class="chip" id="scaleLog" type="button">로그</button>
+      </div>
+    </div>
+    <svg class="chart" id="equitySvg" viewBox="0 0 680 270"></svg>
+    <div class="tip mono" id="equityTip">차트를 터치하거나 마우스를 움직여 시점별 자산을 확인하세요.</div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">낙폭 (Drawdown %)</h2>
+        <span class="sub">전고점 대비 하락폭</span>
+      </div>
+      <svg class="chart" id="ddSvg" viewBox="0 0 680 210"></svg>
+      <div class="tip mono" id="ddTip">-</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2 class="card-title">연도별 수익률 (%)</h2>
+        <span class="sub">포트폴리오 기준</span>
+      </div>
+      <svg class="chart" id="yrSvg" viewBox="0 0 680 210"></svg>
+      <div class="tip mono" id="yrTip">-</div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2 class="card-title">종목별 성과 · 기여도</h2>
+      <span class="sub" id="modeBadge">배당재투자 기준</span>
+    </div>
+    <div class="tbl-wrap"><table id="detailTable"></table></div>
+  </section>
+
+  <footer>
+    <span>출처: Yahoo Finance 일/주간 수정주가 (분할·배당 반영)</span>
+    <span class="mono" id="intervalFoot"></span>
+  </footer>
+</div>
+
+<script src="/portfolio/data.js"></script>
+<script>
+(() => {
+  let DATA = (window.initialData && window.initialData.ok) ? window.initialData : window.PF_SEED;
+  let useLog = false;
+
+  const fmtUsd = v => (v == null || isNaN(v)) ? "-" : "$" + v.toLocaleString("en-US", { maximumFractionDigits: v >= 1000 ? 0 : 2 });
+  const fmtPct = (v, sign = true) => (v == null || isNaN(v)) ? "-" : (sign && v > 0 ? "+" : "") + v.toFixed(2) + "%";
+
+  const holdingRowsEl = document.getElementById("holdingRows");
+  const endDateEl = document.getElementById("endDate");
+  const benchSelEl = document.getElementById("benchSel");
+  const priceModeEl = document.getElementById("priceMode");
+  const rfRateEl = document.getElementById("rfRate");
+  const errBox = document.getElementById("errBox");
+  const runBtn = document.getElementById("runBtn");
+
+  function savePrefs() {
+    try {
+      localStorage.setItem("pf_holdings", JSON.stringify(getFormHoldings()));
+      localStorage.setItem("pf_bench", benchSelEl.value);
+      localStorage.setItem("pf_mode", priceModeEl.value);
+      localStorage.setItem("pf_end", endDateEl.value);
+      localStorage.setItem("pf_rf", rfRateEl.value);
+    } catch {}
+  }
+
+  function addHoldingRow(h = { sym: "", date: "2015-01-02", amt: 1000 }) {
+    const div = document.createElement("div");
+    div.className = "h-row";
+    div.innerHTML = `
+      <input class="mono r-sym" placeholder="티커" value="${h.sym || ""}" />
+      <input class="mono r-date" type="date" value="${h.date || "2015-01-02"}" />
+      <input class="mono r-amt" type="number" min="1" step="50" value="${h.amt || 100}" placeholder="$" />
+      <button class="del-btn" type="button" title="삭제">×</button>
+    `;
+    div.querySelector(".del-btn").addEventListener("click", () => {
+      if (holdingRowsEl.children.length > 1) div.remove();
+    });
+    holdingRowsEl.appendChild(div);
+  }
+
+  function getFormHoldings() {
+    return [...holdingRowsEl.querySelectorAll(".h-row")].map(r => ({
+      sym: (r.querySelector(".r-sym").value || "").toUpperCase().trim(),
+      date: r.querySelector(".r-date").value,
+      amt: parseFloat(r.querySelector(".r-amt").value) || 0,
+    })).filter(h => h.sym && h.date && h.amt > 0);
+  }
+
+  function calcMetrics(vals, dates, rfPct) {
+    // Filter valid positive points
+    const pts = [];
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] != null && vals[i] > 0) pts.push({ d: dates[i], v: vals[i] });
+    }
+    if (pts.length < 2) return null;
+    const startV = pts[0].v, endV = pts[pts.length - 1].v;
+    const totalRet = ((endV / startV) - 1) * 100;
+    const d0 = new Date(pts[0].d + "T00:00:00Z"), d1 = new Date(pts[pts.length - 1].d + "T00:00:00Z");
+    const years = Math.max(1 / 365.25, (d1 - d0) / (365.25 * 86400 * 1000));
+    const cagr = (Math.pow(endV / startV, 1 / years) - 1) * 100;
+
+    // Drawdown
+    let peak = pts[0].v, peakDate = pts[0].d;
+    let mdd = 0, mddPeakDate = peakDate, mddTroughDate = peakDate;
+    const ddArr = [];
+    for (const p of pts) {
+      if (p.v > peak) { peak = p.v; peakDate = p.d; }
+      const dd = (p.v / peak - 1) * 100;
+      ddArr.push({ d: p.d, dd });
+      if (dd < mdd) { mdd = dd; mddPeakDate = peakDate; mddTroughDate = p.d; }
+    }
+
+    // Period returns for volatility / Sharpe / Sortino
+    const rets = [];
+    for (let i = 1; i < pts.length; i++) rets.push((pts[i].v / pts[i - 1].v) - 1);
+    const periodsPerYear = Math.max(1, rets.length / years);
+    const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+    const varSum = rets.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, rets.length - 1);
+    const annVol = Math.sqrt(varSum) * Math.sqrt(periodsPerYear) * 100;
+    const rf = rfPct / 100;
+    const sharpe = annVol > 0 ? ((cagr / 100) - rf) / (annVol / 100) : 0;
+
+    const downSum = rets.reduce((a, b) => a + (b < 0 ? b * b : 0), 0) / Math.max(1, rets.length);
+    const downVol = Math.sqrt(downSum) * Math.sqrt(periodsPerYear) * 100;
+    const sortino = downVol > 0 ? ((cagr / 100) - rf) / (downVol / 100) : 0;
+    const calmar = mdd < 0 ? cagr / Math.abs(mdd) : 0;
+
+    // Annual returns
+    const byYear = new Map();
+    for (const p of pts) byYear.set(p.d.slice(0, 4), p.v);
+    const yrs = [...byYear.keys()].sort();
+    const annual = [];
+    for (let i = 0; i < yrs.length; i++) {
+      const y = yrs[i];
+      const base = i === 0 ? startV : byYear.get(yrs[i - 1]);
+      const end = byYear.get(y);
+      annual.push({ year: y, ret: ((end / base) - 1) * 100 });
+    }
+    return { startV, endV, totalRet, cagr, years, mdd, mddPeakDate, mddTroughDate, annVol, sharpe, sortino, calmar, ddArr, annual };
+  }
+
+  function computeAndRender() {
+    if (!DATA || !DATA.ok) return;
+    const mode = priceModeEl.value;
+    const rfPct = parseFloat(rfRateEl.value) || 0;
+    const dates = DATA.dates;
+    const series = DATA.series;
+    const holdings = DATA.holdings;
+
+    document.getElementById("rangeBadge").textContent = `${DATA.startDate} ~ ${DATA.endDate}`;
+    document.getElementById("modeBadge").textContent = mode === "adj" ? "배당재투자 (수정주가)" : "주가만 (배당 제외)";
+    document.getElementById("intervalFoot").textContent = `샘플링: ${DATA.interval} · ${dates.length}포인트`;
+
+    // Build holding shares & daily value (STRICT: never silently shift buy date to a later IPO)
+    const hDetails = holdings.map(h => {
+      const s = series[h.sym];
+      if (!s) return null;
+      if (s.firstTradeDate && h.date < s.firstTradeDate) return null;
+      const arr = s[mode] || s.adj;
+      const buyIdx = dates.findIndex((d, i) => d >= h.date && arr[i] != null && arr[i] > 0);
+      if (buyIdx < 0) return null;
+      const buyPx = arr[buyIdx];
+      const shares = h.amt / buyPx;
+      const valArr = arr.map((px, i) => (i >= buyIdx && px != null) ? shares * px : 0);
+      const hm = calcMetrics(valArr.slice(buyIdx), dates.slice(buyIdx), rfPct);
+      return { ...h, name: s.name, firstTradeDate: s.firstTradeDate, buyDateActual: dates[buyIdx], buyPx, shares, valArr, endVal: valArr[valArr.length - 1], m: hm };
+    }).filter(Boolean);
+
+    const totalCost = hDetails.reduce((a, h) => a + h.amt, 0);
+    // Portfolio curve: sum of active holdings + cash not yet invested before each holding's buy date
+    const pfVals = dates.map((_, i) => {
+      let sum = 0;
+      for (const h of hDetails) sum += h.valArr[i] > 0 ? h.valArr[i] : h.amt;
+      return sum;
+    });
+    const m = calcMetrics(pfVals, dates, rfPct);
+    if (!m) return;
+
+    // Benchmark curve matching exact same cash contribution timing
+    let benchVals = null, bm = null;
+    if (DATA.benchmark && series[DATA.benchmark]) {
+      const bArr = (series[DATA.benchmark][mode] || series[DATA.benchmark].adj);
+      let bShares = 0;
+      const investedSet = new Set();
+      benchVals = dates.map((dt, i) => {
+        const px = bArr[i];
+        let cash = 0;
+        for (const h of hDetails) {
+          if (dt >= h.buyDateActual && !investedSet.has(h) && px != null && px > 0) {
+            bShares += h.amt / px;
+            investedSet.add(h);
+          } else if (!investedSet.has(h)) {
+            cash += h.amt;
+          }
+        }
+        return (px != null ? bShares * px : 0) + cash;
+      });
+      bm = calcMetrics(benchVals, dates, rfPct);
+    }
+
+    const profit = m.endV - totalCost;
+    const kpis = [
+      { k: "최종 평가액", v: fmtUsd(m.endV), s: `원금 ${fmtUsd(totalCost)} · 손익 ${profit >= 0 ? "+" : ""}${fmtUsd(profit)}`, cls: profit >= 0 ? "up" : "dn" },
+      { k: "누적 수익률", v: fmtPct(m.totalRet), s: bm ? `${DATA.benchmark} ${fmtPct(bm.totalRet)}` : `${m.years.toFixed(1)}년 누적`, cls: m.totalRet >= 0 ? "up" : "dn" },
+      { k: "CAGR (연복리)", v: fmtPct(m.cagr), s: bm ? `${DATA.benchmark} ${fmtPct(bm.cagr)}` : `연평균 성장률`, cls: m.cagr >= 0 ? "up" : "dn" },
+      { k: "최대낙폭 (MDD)", v: fmtPct(m.mdd, false), s: `${m.mddPeakDate.slice(2,7)} → ${m.mddTroughDate.slice(2,7)}`, cls: "dn" },
+      { k: "연환산 변동성", v: m.annVol.toFixed(2) + "%", s: bm ? `${DATA.benchmark} ${bm.annVol.toFixed(2)}%` : "연율화 표준편차", cls: "" },
+      { k: "샤프 비율 (Sharpe)", v: m.sharpe.toFixed(2), s: `무위험 ${rfPct.toFixed(1)}% 기준`, cls: m.sharpe >= 1 ? "up" : "" },
+      { k: "소르티노 (Sortino)", v: m.sortino.toFixed(2), s: "하락 변동성 대비", cls: m.sortino >= 1 ? "up" : "" },
+      { k: "칼마 비율 (Calmar)", v: m.calmar.toFixed(2), s: "CAGR / |MDD|", cls: m.calmar >= 0.5 ? "up" : "" },
+    ];
+    document.getElementById("kpiGrid").innerHTML = kpis.map(x => `
+      <div class="kpi"><div class="k">${x.k}</div><div class="v mono ${x.cls}">${x.v}</div><div class="s mono">${x.s}</div></div>
+    `).join("");
+
+    renderEquity(dates, pfVals, benchVals, DATA.benchmark);
+    renderDD(m.ddArr, bm ? bm.ddArr : null, m);
+    renderAnnual(m.annual);
+
+    // Detail table
+    let th = `<thead><tr><th>종목</th><th>매수일</th><th>원금</th><th>평가액</th><th>수익률</th><th>CAGR</th><th>MDD</th><th>변동성</th><th>기여도</th></tr></thead><tbody>`;
+    hDetails.forEach(h => {
+      const ret = h.m ? h.m.totalRet : 0;
+      const ipoNote = h.firstTradeDate ? ` · 상장 ${h.firstTradeDate}` : "";
+      th += `<tr><td><strong>${h.sym}</strong> <span class="sub">${(h.name || "").slice(0, 14)}${ipoNote}</span></td><td class="mono">${h.buyDateActual}</td><td class="mono">${fmtUsd(h.amt)}</td><td class="mono"><strong>${fmtUsd(h.endVal)}</strong></td><td class="mono ${ret >= 0 ? "up" : "dn"}">${fmtPct(ret)}</td><td class="mono">${h.m ? fmtPct(h.m.cagr) : "-"}</td><td class="mono dn">${h.m ? fmtPct(h.m.mdd, false) : "-"}</td><td class="mono">${h.m ? h.m.annVol.toFixed(1) + "%" : "-"}</td><td class="mono">${(h.endVal - h.amt >= 0 ? "+" : "") + ((h.endVal - h.amt) / totalCost * 100).toFixed(0)}%</td></tr>`;
+    });
+    th += `<tr class="tot"><td>합계 (포트폴리오)</td><td class="mono">${DATA.startDate}</td><td class="mono">${fmtUsd(totalCost)}</td><td class="mono">${fmtUsd(m.endV)}</td><td class="mono ${m.totalRet >= 0 ? "up" : "dn"}">${fmtPct(m.totalRet)}</td><td class="mono">${fmtPct(m.cagr)}</td><td class="mono dn">${fmtPct(m.mdd, false)}</td><td class="mono">${m.annVol.toFixed(1)}%</td><td class="mono">${fmtPct(m.totalRet)}</td></tr>`;
+    document.getElementById("detailTable").innerHTML = th + "</tbody>";
+
+    errBox.textContent = (DATA.errors && DATA.errors.length) ? ("일부 오류: " + DATA.errors.join(", ")) : "";
+  }
+
+  function renderEquity(dates, pfVals, benchVals, benchName) {
+    const svg = document.getElementById("equitySvg");
+    const W = 680, H = 270, P = { l: 58, r: 16, t: 16, b: 30 };
+    const cw = W - P.l - P.r, ch = H - P.t - P.b;
+    const tf = v => useLog ? Math.log10(Math.max(1, v)) : v;
+    let all = pfVals.slice();
+    if (benchVals) all = all.concat(benchVals);
+    let minV = Math.min(...all.map(tf)), maxV = Math.max(...all.map(tf));
+    if (minV === maxV) maxV = minV + 1;
+    const pad = (maxV - minV) * 0.08;
+    minV -= pad; maxV += pad;
+    const xAt = i => P.l + (dates.length <= 1 ? cw / 2 : (i / (dates.length - 1)) * cw);
+    const yAt = v => P.t + (1 - (tf(v) - minV) / (maxV - minV)) * ch;
+
+    let out = "";
+    for (let i = 0; i <= 4; i++) {
+      const tv = minV + (maxV - minV) * (i / 4);
+      const rawV = useLog ? Math.pow(10, tv) : tv;
+      const y = P.t + (1 - i / 4) * ch;
+      out += `<line x1="${P.l}" y1="${y}" x2="${W - P.r}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+      out += `<text x="${P.l - 6}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">${rawV >= 1000 ? "$" + (rawV / 1000).toFixed(1) + "k" : "$" + Math.round(rawV)}</text>`;
+    }
+    for (let i = 0; i < 5; i++) {
+      const idx = Math.round(i * (dates.length - 1) / 4);
+      out += `<text x="${xAt(idx)}" y="${H - 8}" text-anchor="middle" fill="var(--muted)" font-size="10.5" class="mono">${dates[idx].slice(0, 7)}</text>`;
+    }
+    if (benchVals) {
+      let bd = "";
+      benchVals.forEach((v, i) => { bd += `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`; });
+      out += `<path d="${bd}" fill="none" stroke="var(--accent-2)" stroke-width="1.7" stroke-dasharray="4,3" opacity="0.9"/>`;
+    }
+    let pd = "";
+    pfVals.forEach((v, i) => { pd += `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`; });
+    out += `<path d="${pd}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>`;
+    out += `<line id="eqCross" x1="0" y1="${P.t}" x2="0" y2="${H - P.b}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="3,3" opacity="0"/>`;
+    svg.innerHTML = out;
+
+    const tip = document.getElementById("equityTip"), cross = document.getElementById("eqCross");
+    const show = idx => {
+      idx = Math.max(0, Math.min(dates.length - 1, idx));
+      cross.setAttribute("x1", xAt(idx)); cross.setAttribute("x2", xAt(idx)); cross.setAttribute("opacity", "0.7");
+      let html = `<strong>${dates[idx]}</strong> <span><span class="dot" style="background:var(--accent)"></span>포트폴리오 <strong>${fmtUsd(pfVals[idx])}</strong></span>`;
+      if (benchVals) html += ` <span><span class="dot" style="background:var(--accent-2)"></span>${benchName} <strong>${fmtUsd(benchVals[idx])}</strong></span>`;
+      tip.innerHTML = html;
+    };
+    show(dates.length - 1);
+    svg.onpointermove = e => {
+      const rect = svg.getBoundingClientRect();
+      show(Math.round((((e.clientX - rect.left) / rect.width * W) - P.l) / cw * (dates.length - 1)));
+    };
+  }
+
+  function renderDD(ddArr, bDdArr, m) {
+    const svg = document.getElementById("ddSvg");
+    const W = 680, H = 210, P = { l: 46, r: 14, t: 12, b: 28 };
+    const cw = W - P.l - P.r, ch = H - P.t - P.b;
+    let minDD = Math.min(-5, ...ddArr.map(p => p.dd));
+    if (bDdArr) minDD = Math.min(minDD, ...bDdArr.map(p => p.dd));
+    minDD = Math.floor(minDD / 10) * 10;
+    const xAt = i => P.l + (ddArr.length <= 1 ? cw / 2 : (i / (ddArr.length - 1)) * cw);
+    const yAt = v => P.t + (1 - (v - minDD) / (0 - minDD || 1)) * ch;
+
+    let out = "";
+    for (let i = 0; i <= 4; i++) {
+      const v = minDD + (0 - minDD) * (i / 4);
+      const y = yAt(v);
+      out += `<line x1="${P.l}" y1="${y}" x2="${W - P.r}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+      out += `<text x="${P.l - 6}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">${Math.round(v)}%</text>`;
+    }
+    for (let i = 0; i < 5; i++) {
+      const idx = Math.round(i * (ddArr.length - 1) / 4);
+      out += `<text x="${xAt(idx)}" y="${H - 8}" text-anchor="middle" fill="var(--muted)" font-size="10" class="mono">${ddArr[idx].d.slice(0, 7)}</text>`;
+    }
+    if (bDdArr && bDdArr.length === ddArr.length) {
+      let bd = "";
+      bDdArr.forEach((p, i) => { bd += `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(p.dd).toFixed(1)}`; });
+      out += `<path d="${bd}" fill="none" stroke="var(--accent-2)" stroke-width="1.3" stroke-dasharray="3,3" opacity="0.8"/>`;
+    }
+    let d = "";
+    ddArr.forEach((p, i) => { d += `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(p.dd).toFixed(1)}`; });
+    out += `<path d="${d} L${xAt(ddArr.length - 1).toFixed(1)},${yAt(0).toFixed(1)} L${xAt(0).toFixed(1)},${yAt(0).toFixed(1)} Z" fill="var(--dn)" opacity="0.22"/>`;
+    out += `<path d="${d}" fill="none" stroke="var(--dn)" stroke-width="1.7"/>`;
+    svg.innerHTML = out;
+    document.getElementById("ddTip").innerHTML = `최대낙폭 <strong>${fmtPct(m.mdd, false)}</strong> (${m.mddPeakDate} → ${m.mddTroughDate})`;
+  }
+
+  function renderAnnual(annual) {
+    const svg = document.getElementById("yrSvg");
+    const W = 680, H = 210, P = { l: 44, r: 12, t: 14, b: 28 };
+    const cw = W - P.l - P.r, ch = H - P.t - P.b;
+    let maxAbs = Math.max(10, ...annual.map(a => Math.abs(a.ret))) * 1.12;
+    const yAt = v => P.t + (1 - (v + maxAbs) / (2 * maxAbs)) * ch;
+    const y0 = yAt(0);
+    const bw = Math.max(4, (cw / Math.max(1, annual.length)) - 2);
+
+    let out = `<line x1="${P.l}" y1="${y0}" x2="${W - P.r}" y2="${y0}" stroke="var(--muted)" stroke-width="1"/>`;
+    [-maxAbs * 0.75, 0, maxAbs * 0.75].forEach(v => {
+      out += `<text x="${P.l - 6}" y="${yAt(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">${Math.round(v)}%</text>`;
+    });
+    const best = annual.reduce((a, b) => b.ret > a.ret ? b : a, annual[0]);
+    const worst = annual.reduce((a, b) => b.ret < a.ret ? b : a, annual[0]);
+    annual.forEach((a, i) => {
+      const x = P.l + i * (cw / annual.length);
+      const y = a.ret >= 0 ? yAt(a.ret) : y0;
+      const h = Math.max(1, Math.abs(yAt(a.ret) - y0));
+      out += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${a.ret >= 0 ? "var(--up)" : "var(--dn)"}" opacity="0.88"><title>${a.year}: ${fmtPct(a.ret)}</title></rect>`;
+      if (annual.length <= 16 || i % Math.ceil(annual.length / 8) === 0 || i === annual.length - 1) {
+        out += `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--muted)" font-size="9.5" class="mono">${a.year.slice(2)}</text>`;
+      }
+    });
+    svg.innerHTML = out;
+    const wins = annual.filter(a => a.ret >= 0).length;
+    document.getElementById("yrTip").innerHTML = `최고 <strong>${best.year} ${fmtPct(best.ret)}</strong> · 최악 <strong>${worst.year} ${fmtPct(worst.ret)}</strong> · 승률 <strong>${Math.round(wins / annual.length * 100)}%</strong> (${wins}/${annual.length}년)`;
+  }
+
+  async function runBacktest() {
+    const holdings = getFormHoldings();
+    if (!holdings.length) { errBox.textContent = "종목을 1개 이상 입력해 주세요."; return; }
+    savePrefs();
+    runBtn.disabled = true; runBtn.textContent = "계산 중…"; errBox.textContent = "";
+    try {
+      const res = await fetch("/portfolio/api/backtest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ holdings, endDate: endDateEl.value, benchmark: benchSelEl.value }),
+      });
+      const json = await res.json();
+      if (!json.ok) errBox.textContent = json.error || "조회 실패";
+      else { DATA = json; computeAndRender(); }
+    } catch (e) {
+      errBox.textContent = "요청 실패: 잠시 후 다시 눌러 주세요.";
+    }
+    runBtn.disabled = false; runBtn.textContent = "계산 · 그래프 갱신";
+  }
+
+  document.getElementById("addRowBtn").addEventListener("click", () => addHoldingRow());
+  runBtn.addEventListener("click", runBacktest);
+  priceModeEl.addEventListener("change", () => { savePrefs(); computeAndRender(); });
+  rfRateEl.addEventListener("input", () => { savePrefs(); computeAndRender(); });
+  document.getElementById("scaleLin").addEventListener("click", () => {
+    useLog = false;
+    document.getElementById("scaleLin").classList.add("on");
+    document.getElementById("scaleLog").classList.remove("on");
+    computeAndRender();
+  });
+  document.getElementById("scaleLog").addEventListener("click", () => {
+    useLog = true;
+    document.getElementById("scaleLog").classList.add("on");
+    document.getElementById("scaleLin").classList.remove("on");
+    computeAndRender();
+  });
+
+  // Init form from saved prefs or default example
+  let initHoldings = DATA.holdings;
+  try {
+    const sh = localStorage.getItem("pf_holdings");
+    if (sh) {
+      const parsed = JSON.parse(sh);
+      if (Array.isArray(parsed) && parsed.length) initHoldings = parsed;
+    }
+    const sb = localStorage.getItem("pf_bench"); if (sb) benchSelEl.value = sb;
+    const sm = localStorage.getItem("pf_mode"); if (sm) priceModeEl.value = sm;
+    const se = localStorage.getItem("pf_end"); if (se) endDateEl.value = se;
+    const sr = localStorage.getItem("pf_rf"); if (sr) rfRateEl.value = sr;
+  } catch {}
+  initHoldings.forEach(addHoldingRow);
+  computeAndRender();
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-손혁킹 — 로컬 서버 (미국 전 상장사 실시간 조회)
+주식앱 — 로컬 서버 (미국 전 상장사 실시간 조회)
 
   python3 server.py            # http://127.0.0.1:8765 자동 실행 + 브라우저 열기
   python3 server.py --port 9000 --no-browser
@@ -15,6 +15,12 @@ Python 3.8+ 표준 라이브러리만 사용합니다. (pip install 불필요)
   GET  /api/company/AAPL       연간 5개년 실적 + 분기 TTM 밸류에이션 + 주가 (15분 캐시)
   GET  /api/rates              미국 기준금리·국채 10년물·1년물 추이 (5년 주별 + 1년 일별, 6h 캐시)
   GET  /api/rates?market=eu    프랑스·유로존 금리 — ECB 예금·주요재융자금리 + 프랑스 국채 TEC 1·2·10년 (12h 캐시)
+  GET  /bond                   채권앱 — 미국채 금리·수익률 곡선·입찰·거래량 (bond/ 정적 + bond_core.py)
+  GET  /bond/api/load          채권앱 스냅샷 (15분 캐시)
+  GET  /bond/api/refresh       채권앱 강제 갱신
+  GET  /portfolio              포트폴리오 — 주식 백테스트 (portfolio/ 정적 + portfolio_core.py)
+  GET  /portfolio/api/load     포트폴리오 기본 예시 결과 (기본 캐시)
+  POST /portfolio/api/backtest 포트폴리오 백테스트 실행
 
 데이터 출처
   · SEC EDGAR company_tickers.json      미국 등록 상장사 목록
@@ -1831,6 +1837,38 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         self.do_GET(head=True)
 
+    def do_POST(self):
+        try:
+            parsed = urllib.parse.urlparse(self.path)
+            path = urllib.parse.unquote(parsed.path)
+            if path == "/portfolio/api/backtest":
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    n = 0
+                if n > 200000:
+                    self._error(413, "요청이 너무 큽니다.")
+                    return
+                raw = self.rfile.read(n) if n > 0 else b"{}"
+                try:
+                    payload = json.loads(raw.decode("utf-8") or "{}")
+                except Exception:
+                    self._error(400, "JSON 본문이 올바르지 않습니다.")
+                    return
+                if not isinstance(payload, dict):
+                    self._error(400, "JSON 객체가 필요합니다.")
+                    return
+                import portfolio_core
+                res = portfolio_core.run_backtest(payload)
+                self._json(res, 200 if res.get("ok") else 400)
+                return
+            self._error(404, "지원하지 않는 POST 경로입니다: %s" % path)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            traceback.print_exc()
+            self._error(500, "서버 내부 오류가 발생했습니다. 콘솔 로그를 확인하세요.")
+
     def do_GET(self, head=False):
         try:
             parsed = urllib.parse.urlparse(self.path)
@@ -1891,6 +1929,25 @@ class Handler(BaseHTTPRequestHandler):
                 force = (qs.get("refresh") or ["0"])[0] in ("1", "true", "yes")
                 data = build_company(ticker, force=force)
                 self._json({"ok": True, "data": data})
+                return
+            # ---- 채권앱 (/bond) · 포트폴리오 (/portfolio): 같은 서버에 붙인 공개 서브앱 ----
+            if path in ("/bond", "/bond/"):
+                self._static("/bond/index.html", head)
+                return
+            if path == "/bond/api/load":
+                import bond_core
+                self._json(bond_core.build_snapshot(force=False))
+                return
+            if path == "/bond/api/refresh":
+                import bond_core
+                self._json(bond_core.build_snapshot(force=True))
+                return
+            if path in ("/portfolio", "/portfolio/"):
+                self._static("/portfolio/index.html", head)
+                return
+            if path == "/portfolio/api/load":
+                import portfolio_core
+                self._json(portfolio_core.load_default())
                 return
             self._static(path, head)
         except ToolError as e:
@@ -1962,7 +2019,7 @@ def serve(port=DEFAULT_PORT, open_browser=True, host=HOST, scan=True):
     shown = HOST if host in ("0.0.0.0", "::") else host
     url = "http://%s:%d/" % (shown, chosen)
     print("")
-    print("  손혁킹 — 미국 전 상장사 실시간 조회")
+    print("  주식앱 — 미국 전 상장사 실시간 조회")
     print("  주소: %s" % url)
     print("  종료: Ctrl+C")
     print("")
@@ -1987,7 +2044,7 @@ def serve(port=DEFAULT_PORT, open_browser=True, host=HOST, scan=True):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="손혁킹 서버 (로컬·클라우드 공용)")
+    ap = argparse.ArgumentParser(description="주식앱 서버 (로컬·클라우드 공용)")
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--host", default=None)
     ap.add_argument("--no-browser", action="store_true")

@@ -1,4 +1,4 @@
-# 손혁킹 — 미국 전 상장사 실시간 조회
+# 주식앱 — 미국 전 상장사 실시간 조회
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/sonhyuk2020-ctrl/Kim)
 
@@ -14,6 +14,15 @@
 - 5개년 실적 막대그래프 3종
 - 손익 흐름도 노드마다 **전년 대비(YoY) 증감률** — ▲초록/▼빨강, 전년 같은 항목 기준
 - PER · PSR · FCF 비율 · 주가 추이 (5년/1년) + **금리 표**(미국 종목=미국 Fed·미 국채, 유로 종목=ECB·프랑스 OAT TEC, 연도별/월별) + 차트 금리·FCF 비율 겹치기
+
+## 함께 붙은 공개 앱
+
+같은 서버에서 아래 두 앱도 로그인 없이 바로 열립니다.
+
+- **채권앱** — https://finviz-tool.onrender.com/bond (미국채 만기별 수익률 곡선·금리 추이·입찰·프라이머리 딜러 거래량·채권 가격 계산기)
+- **포트폴리오** — https://finviz-tool.onrender.com/portfolio (매수 종목·시점별 백테스트, 낙폭·연도별 수익률·종목 기여도)
+
+API: `GET /bond/api/load`·`GET /bond/api/refresh`, `GET /portfolio/api/load`·`POST /portfolio/api/backtest`
 
 ## 실행 (30초)
 
@@ -68,7 +77,11 @@ PORT=10000 python3 server.py   # 클라우드와 같은 방식으로 로컬에�
 
 ```
 index.html       화면 (서버 모드 · file:// 모드 모두 동작)
-server.py        로컬 서버 (Python 표준 라이브러리만)
+server.py        로컬 서버 (Python 표준 라이브러리만) — / 말고 /bond · /portfolio 도 서빙
+bond/            채권앱 정적 파일 (index.html · data.js · hist50.js)   ← /bond
+bond_core.py     채권앱 백엔드 (/bond/api/load · /bond/api/refresh)
+portfolio/       포트폴리오 정적 파일 (index.html · data.js)          ← /portfolio
+portfolio_core.py 포트폴리오 백엔드 (/portfolio/api/load · /portfolio/api/backtest)
 screener.json    나스닥 스크리너 6,942종목 경량 데이터 (약 552KB)
 run.bat          Windows 실행
 run.sh           Mac/Linux 실행
