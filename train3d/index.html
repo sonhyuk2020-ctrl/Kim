@@ -1,0 +1,3025 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>기차게임 3D — 서울 지하철 생존 추격전</title>
+<meta name="description" content="서울 지하철 350개 역을 KTX·SRT로 달리며 황금 열차량 5량을 모으고 추격 열차를 따돌리는 3D 선로 생존 추격전.">
+<meta name="theme-color" content="#0b1220">
+<link rel="canonical" href="https://finviz-tool.onrender.com/train3d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%9A%86%3C/text%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="기차게임 3D">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="기차게임 3D — 서울 지하철 생존 추격전">
+<meta property="og:description" content="서울 지하철 350개 역을 KTX·SRT로 달리며 황금 열차량 5량을 모으고 추격 열차를 따돌리는 3D 선로 생존 추격전.">
+<meta property="og:url" content="https://finviz-tool.onrender.com/train3d">
+<meta property="og:image" content="https://finviz-tool.onrender.com/train3d/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="서울 지하철 선로를 달리는 KTX, 우측 상단 미니맵과 Q 분기 선택 화면">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="기차게임 3D — 서울 지하철 생존 추격전">
+<meta name="twitter:description" content="서울 지하철 350개 역을 KTX·SRT로 달리며 황금 열차량 5량을 모으고 추격 열차를 따돌리는 3D 선로 생존 추격전.">
+<meta name="twitter:image" content="https://finviz-tool.onrender.com/train3d/og-image.png">
+<!--
+  ============================================================================
+  기차게임 3D (Train Game 3D) — 서울 지하철 생존 추격전 프로토타입
+  ----------------------------------------------------------------------------
+  · 단일 HTML 파일 (압축 없음). Three.js r160 ES module 을 외부 CDN 없이 같은 오리진에서 불러온다.
+    고정 배포 https://finviz-tool.onrender.com/train3d → /train3d/three.module.js,
+    다른 경로(저장소의 train3d.html 등) → 같은 폴더의 ./three.module.js.
+  · 지도 데이터(서울 350역 STATIONS / 선로 RAIL_EDGES / 한강 HAN_RIVER / 서울 경계
+    KOREA_PROVINCES / 주요역 MAJOR_STATION_NAMES)는 기존 2D 기차게임의
+    projects/train-game/rail_data.js 를 그대로 인라인한 것이다. (아래 RAIL DATA 블록)
+  · 기존 2D 게임(projects/train-game/, 저장소의 index.html)과는 완전히 분리된 파일이다.
+
+  조작
+    W / ↑ : 전진        S / ↓ : 후진(브레이크)
+    Space : 부스터      Q : 다가오는 분기역 선로 전환(주행 중 언제든 후보 선로 순환, Shift+Q 역순)
+    마우스 드래그 : 3D 카메라 회전,  휠 : 줌
+    V (또는 화면의 시점 버튼) : 추적(3인칭) ↔ 탑뷰 전환
+    화면 하단 버튼(전진/후진/분기/부스터)은 터치 기기용.
+
+  게임 규칙 (2D 기차게임에서 확정된 규칙 그대로)
+    · 시작 화면에서 KTX(빠름·연료통 큼) / SRT(가속·연비 좋음) 선택.
+    · 연료는 "이동한 거리"에 비례해서만 소모된다(정차 중에는 0). 부스터 사용 중에는 배율만큼 더 소모.
+      환승역(분기점, 이웃 3개 이상) 또는 주요역을 통과하면 연료 +32 보급.
+    · 서울 주요역에 하나씩 나타나는 "황금 열차량"을 먹을 때마다 실제 3D 편성 뒤에
+      황금 객차가 1량씩 물리적으로 연결된다. 5량을 모으면 VICTORY.
+    · 추격 열차(경광등 점멸)가 최단 홉 경로로 쫓아오고, 25초 뒤 2대째가 투입된다.
+      부딪히면 GAME OVER.
+
+  코드 구조 (아래 스크립트 안의 번호 주석 참고)
+    1. CONFIG/상수   2. 유틸   3. 그래프·길찾기
+    4. Three.js 기본(렌더러·하늘·조명)   5. 정적 월드(지형·한강·선로·역·건물·랜드마크)
+    6. 열차/황금 마커/파티클 모델   7. 게임 상태·규칙(2D 로직 이식)
+    8. 카메라   9. HUD·라벨·오버레이·미니맵(9.5)   10. 입력   11. 부팅·메인 루프
+  디버그 훅: window.__train3d (검증용. setInput('throttle', true) 등)
+  오류 수집: window.__train3dErrors (window error / console.error 기록. 검증에 사용)
+  ============================================================================
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden; background: #0b1220;
+    font-family: 'Pretendard', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    color: #f1f5f9; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #scene:active { cursor: grabbing; }
+
+  /* ---------- 3D 역 이름 라벨 (HTML 오버레이, 카메라 투영) ---------- */
+  #labelLayer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; transition: opacity .3s; }
+  .lbl { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; font-weight: 700; line-height: 1.1; display: none; }
+  .lbl-near {
+    background: rgba(15, 23, 42, .86); border: 1px solid rgba(125, 211, 252, .8); color: #e0f2fe;
+    padding: 4px 11px; border-radius: 999px; font-size: 13px; box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+  }
+  .lbl-gold {
+    background: linear-gradient(180deg, #fde68a, #f59e0b); color: #241700;
+    padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 900;
+    border: 2px solid #fef9c3; box-shadow: 0 0 22px rgba(251, 191, 36, .8), 0 2px 8px rgba(0, 0, 0, .5);
+  }
+  .lbl-junction {
+    background: rgba(29, 78, 216, .9); border: 1px solid #93c5fd; color: #eff6ff;
+    padding: 3px 10px; border-radius: 9px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
+  }
+  .lbl-major {
+    color: #eef2f7; background: rgba(15, 23, 42, .6); border: 1px solid rgba(148, 163, 184, .35);
+    font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px;
+  }
+  /* 분기 후보 선로 이름표 : 선택된 선로(시안) vs 다른 후보(주황) */
+  .lbl-branch {
+    background: rgba(15, 23, 42, .84); border: 1px solid rgba(251, 146, 60, .9); color: #fed7aa;
+    padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 800; box-shadow: 0 1px 6px rgba(0, 0, 0, .5);
+  }
+  .lbl-branch.sel {
+    background: linear-gradient(180deg, #0ea5e9, #0369a1); border: 1.5px solid #e0f2fe; color: #ffffff;
+    padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 900;
+    box-shadow: 0 0 18px rgba(56, 189, 248, .9), 0 2px 8px rgba(0, 0, 0, .5);
+  }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity .35s; }
+  .chip {
+    background: rgba(10, 16, 30, .74); border: 1px solid rgba(148, 163, 184, .38); border-radius: 10px;
+    padding: 6px 11px; font-size: 13px; font-weight: 700; backdrop-filter: blur(6px); white-space: nowrap;
+  }
+  .hud-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .hud-left { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  #trainBadge {
+    font-size: 17px; font-weight: 900; letter-spacing: 1px; padding: 6px 13px; border-radius: 10px;
+    color: #fff; border: 1px solid #7dd3fc; background: linear-gradient(160deg, #0b5cc0, #00357a);
+    box-shadow: 0 4px 16px rgba(0, 82, 164, .5);
+  }
+  #trainBadge.srt { border-color: #f0abfc; background: linear-gradient(160deg, #8b1f63, #4d1036); box-shadow: 0 4px 16px rgba(124, 31, 87, .5); }
+  #carSlots { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .slots-title { font-size: 12px; font-weight: 800; letter-spacing: .5px; text-shadow: 0 1px 3px #000; }
+  .slots-title b { color: #fbbf24; }
+  .slot-row { display: flex; gap: 5px; }
+  .slot {
+    width: 44px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 16, 30, .7); border: 1.5px dashed rgba(148, 163, 184, .45); color: #3b4a61;
+    transition: all .25s;
+  }
+  .slot svg { width: 34px; height: 20px; fill: currentColor; }
+  .slot svg .w { fill: #0b1220; }
+  .slot.filled {
+    color: #fbbf24; border: 1.5px solid #fde68a;
+    background: rgba(251, 191, 36, .16); box-shadow: 0 0 14px rgba(251, 191, 36, .55), inset 0 0 10px rgba(251, 191, 36, .28);
+  }
+  .slot.filled svg .w { fill: #422006; }
+  .hud-right { display: flex; gap: 7px; align-items: center; }
+  .chip.chaser.safe { color: #86efac; border-color: rgba(134, 239, 172, .5); }
+  .chip.chaser.warn { color: #fde68a; border-color: rgba(253, 230, 138, .6); }
+  .chip.chaser.danger { color: #fecaca; border-color: #f87171; background: rgba(127, 29, 29, .85); animation: pulseDanger .5s infinite alternate; }
+  @keyframes pulseDanger { from { box-shadow: 0 0 0 rgba(248, 113, 113, .0); } to { box-shadow: 0 0 16px rgba(248, 113, 113, .9); } }
+  .hud-btn {
+    pointer-events: auto; background: rgba(15, 23, 42, .86); border: 1px solid #60a5fa; color: #e0f2fe;
+    border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap;
+    font-family: inherit;
+  }
+  .hud-btn:active { background: rgba(59, 130, 246, .45); }
+
+  .hud-bottom { position: absolute; left: 12px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; width: min(300px, 46vw); }
+  .gauge-label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px #000; margin-bottom: 3px; }
+  .gauge-label .sub { opacity: .8; font-weight: 600; }
+  .bar { height: 13px; border-radius: 999px; background: rgba(10, 16, 30, .82); border: 1px solid rgba(148, 163, 184, .42); overflow: hidden; }
+  .bar > div, .bar > i { display: block; height: 100%; width: 100%; border-radius: 999px; transition: width .1s linear; }
+  #fuelFill { background: linear-gradient(90deg, #22c55e, #a3e635); }
+  #fuelFill.low { background: linear-gradient(90deg, #ef4444, #f97316); }
+  #boostFill { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+
+  #toast {
+    position: absolute; top: 96px; left: 50%; transform: translateX(-50%) translateY(-10px);
+    background: rgba(10, 16, 30, .92); border: 1.5px solid #fbbf24; color: #fef3c7;
+    padding: 9px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; opacity: 0;
+    transition: opacity .25s, transform .25s; pointer-events: none; white-space: nowrap; max-width: 94vw; overflow: hidden; text-overflow: ellipsis;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- 분기 HUD (Q 선로 전환 현황 : 주행 내내 표시) ---------- */
+  #branchHud {
+    position: absolute; left: 50%; bottom: 54px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 9px; max-width: 95vw;
+    background: rgba(8, 15, 30, .86); border: 1.5px solid rgba(56, 189, 248, .8); border-radius: 14px;
+    padding: 7px 14px; font-size: 13px; font-weight: 800; color: #e0f2fe;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .45); backdrop-filter: blur(6px); white-space: nowrap;
+  }
+  #branchHud.hidden { display: none; }
+  #branchHud.flash { animation: branchFlash .5s ease-out; }
+  @keyframes branchFlash {
+    0% { border-color: #ffffff; box-shadow: 0 0 0 0 rgba(56, 189, 248, .95), 0 0 26px rgba(56, 189, 248, .85); transform: translateX(-50%) scale(1.07); }
+    100% { border-color: rgba(56, 189, 248, .8); box-shadow: 0 0 0 16px rgba(56, 189, 248, 0), 0 6px 24px rgba(0, 0, 0, .45); transform: translateX(-50%) scale(1); }
+  }
+  #branchHud .bh-node { color: #7dd3fc; font-size: 14px; }
+  #branchHud .bh-node i { font-style: normal; font-weight: 700; color: #94a3b8; font-size: 11.5px; }
+  #branchHud .bh-q { color: #e2e8f0; }
+  #branchHud .bh-cnt { color: #fde68a; }
+  #branchHud .bh-sel {
+    color: #ffffff; background: linear-gradient(180deg, #0ea5e9, #0369a1); padding: 3px 11px; border-radius: 999px;
+    box-shadow: 0 0 12px rgba(56, 189, 248, .7);
+  }
+  #branchHud .bh-opts { color: #cbd5e1; font-weight: 700; font-size: 12px; }
+  #branchHud .bh-opt { color: #fcd34d; }
+  #branchHud .bh-opt.on { color: #7dd3fc; text-decoration: underline; text-underline-offset: 3px; }
+  #branchHud .bh-sep { color: #475569; }
+
+  /* ---------- 우측 상단 미니맵 (실시간 2D Canvas) ---------- */
+  #minimap {
+    position: absolute; top: 56px; right: 10px; width: 220px;
+    background: rgba(8, 15, 30, .84); border: 1px solid rgba(125, 211, 252, .45); border-radius: 14px;
+    padding: 5px 5px 5px; box-shadow: 0 8px 26px rgba(0, 0, 0, .45); backdrop-filter: blur(6px);
+    pointer-events: auto; transition: opacity .35s;
+  }
+  .mm-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; padding: 0 2px; }
+  .mm-station {
+    font-size: 11.5px; font-weight: 800; color: #e0f2fe; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; min-width: 0; text-shadow: 0 1px 2px #000;
+  }
+  .mm-tabs { display: flex; gap: 3px; flex: none; }
+  .mm-tab {
+    pointer-events: auto; font-family: inherit; font-size: 10.5px; font-weight: 800; line-height: 1;
+    padding: 4px 8px; border-radius: 7px; cursor: pointer; color: #94a3b8;
+    background: rgba(15, 23, 42, .6); border: 1px solid rgba(148, 163, 184, .38);
+  }
+  .mm-tab.on {
+    color: #fff; background: linear-gradient(180deg, #0ea5e9, #0369a1); border-color: #7dd3fc;
+    box-shadow: 0 0 10px rgba(56, 189, 248, .55);
+  }
+  #mmCanvas {
+    display: block; width: 100%; height: auto; aspect-ratio: 2580 / 2110; border-radius: 9px;
+    background: rgba(5, 11, 24, .72);
+  }
+
+  #hint {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-size: 12px; font-weight: 600; color: #e2e8f0; background: rgba(10, 16, 30, .62);
+    padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, .32); white-space: nowrap;
+  }
+
+  #touchControls { position: absolute; right: 12px; bottom: 54px; display: flex; gap: 10px; align-items: flex-end; }
+  .tgroup { display: flex; gap: 8px; }
+  .tbtn {
+    pointer-events: auto; width: 66px; height: 66px; border-radius: 18px; border: 1px solid rgba(148, 163, 184, .55);
+    background: rgba(15, 23, 42, .76); color: #e2e8f0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 21px; font-weight: 800; font-family: inherit; cursor: pointer; backdrop-filter: blur(4px); line-height: 1.05;
+    touch-action: none;
+  }
+  .tbtn small { font-size: 10px; font-weight: 700; opacity: .82; }
+  .tbtn.accent { border-color: #fbbf24; color: #fde68a; }
+  .tbtn.held, .tbtn:active { background: rgba(251, 191, 36, .38); transform: scale(.96); }
+
+  /* ---------- 시작/결과 오버레이 ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 14px;
+    background: radial-gradient(ellipse at 50% 45%, rgba(8, 14, 28, .06) 0%, rgba(8, 14, 28, .62) 100%);
+    transition: opacity .35s; overflow-y: auto; touch-action: pan-y;
+  }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .panel {
+    width: min(820px, 100%); text-align: center; border-radius: 24px; padding: clamp(16px, 3vw, 32px);
+    background: linear-gradient(180deg, rgba(10, 17, 32, .9), rgba(10, 17, 32, .8));
+    border: 1px solid rgba(148, 163, 184, .38); box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+    backdrop-filter: blur(10px);
+  }
+  .kicker { font-size: 12px; letter-spacing: 3px; color: #fbbf24; font-weight: 900; }
+  .panel h1 { font-size: clamp(32px, 6vw, 56px); font-weight: 900; letter-spacing: -1.5px; margin: 6px 0 4px; text-shadow: 0 4px 24px rgba(0, 0, 0, .6); line-height: 1.1; }
+  .panel h1 span { color: #fbbf24; }
+  .subtitle { color: #cbd5e1; font-size: clamp(12.5px, 1.6vw, 15px); margin-bottom: 14px; line-height: 1.45; }
+
+  .result { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 4px 0 14px; }
+  .result.hidden { display: none; }
+  .result .cell { background: rgba(30, 41, 59, .72); border: 1px solid rgba(148, 163, 184, .25); border-radius: 12px; padding: 9px 4px; }
+  .result .cell b { display: block; font-size: clamp(15px, 2.4vw, 20px); color: #fde68a; }
+  .result .cell span { font-size: 11px; color: #94a3b8; }
+
+  .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 16px; }
+  .train-card {
+    position: relative; text-align: left; border-radius: 18px; padding: 14px 14px 12px 20px; border: 2px solid rgba(148, 163, 184, .35);
+    background: linear-gradient(160deg, rgba(30, 41, 59, .9), rgba(15, 23, 42, .92)); color: #f8fafc; cursor: pointer;
+    transition: transform .15s, border-color .15s, box-shadow .15s; overflow: hidden; font-family: inherit;
+  }
+  .train-card:hover { transform: translateY(-2px); }
+  .train-card.selected { border-color: #fbbf24; box-shadow: 0 0 0 1px #fbbf24, 0 10px 34px rgba(251, 191, 36, .28); }
+  .train-card .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 7px; }
+  .train-card.ktx .stripe { background: linear-gradient(180deg, #7dd3fc, #0052a4); }
+  .train-card.srt .stripe { background: linear-gradient(180deg, #f0abfc, #7c1f57); }
+  .train-card h3 { font-size: clamp(21px, 3.2vw, 29px); font-weight: 900; letter-spacing: 1px; }
+  .train-card .tag { font-size: 12px; color: #94a3b8; margin-bottom: 9px; font-weight: 600; }
+  .stat-row { display: grid; grid-template-columns: 52px 1fr auto; gap: 4px 8px; font-size: 12px; align-items: center; }
+  .stat-row .name { color: #94a3b8; font-weight: 600; }
+  .stat-row .val { font-weight: 800; color: #e2e8f0; font-variant-numeric: tabular-nums; }
+  .stat-row .bar { height: 6px; }
+  .train-card.ktx .stat-row .bar > i { background: #38bdf8; }
+  .train-card.srt .stat-row .bar > i { background: #e879f9; }
+  .train-card .desc { margin-top: 9px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+
+  .start-btn {
+    pointer-events: auto; font-family: inherit; font-size: clamp(17px, 2.2vw, 21px); font-weight: 900; padding: 14px 48px;
+    border-radius: 999px; border: none; cursor: pointer; color: #241700;
+    background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 10px 30px rgba(245, 158, 11, .42);
+    transition: transform .12s;
+  }
+  .start-btn:hover { transform: translateY(-2px); }
+  .start-btn:active { transform: scale(.97); }
+  .rules { list-style: none; display: flex; flex-wrap: wrap; gap: 5px 14px; justify-content: center; margin-top: 14px; font-size: 12px; color: #94a3b8; font-weight: 600; }
+  .rules li::before { content: '· '; color: #fbbf24; }
+
+  #fatal {
+    position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 50; display: none;
+    background: rgba(127, 29, 29, .95); border: 1px solid #f87171; color: #fee2e2; padding: 10px 16px; border-radius: 12px;
+    font-size: 13px; max-width: 92vw; white-space: pre-wrap;
+  }
+
+  body.in-menu #hud, body.in-menu #labelLayer { opacity: 0; pointer-events: none; }
+  body.in-menu #hud * { pointer-events: none !important; }
+
+  @media (max-width: 860px) {
+    .hud-top { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "left right" "slots slots"; row-gap: 6px; }
+    .hud-left { grid-area: left; }
+    #carSlots { grid-area: slots; justify-self: center; }
+    .hud-right { grid-area: right; }
+    #hint { display: none; }
+    #toast { top: 132px; }
+    #branchHud { bottom: 150px; font-size: 12px; padding: 6px 10px; gap: 6px; }
+    #branchHud .bh-opts { display: none; }
+    .slot { width: 38px; height: 26px; }
+    .slot svg { width: 29px; height: 17px; }
+    .tbtn { width: 60px; height: 60px; }
+    .hud-bottom { bottom: 10px; width: 54vw; }
+    #minimap { width: 156px; padding: 4px; border-radius: 11px; right: 8px; }
+    .mm-head { margin-bottom: 2px; }
+    .mm-station { font-size: 10px; }
+    .mm-tab { font-size: 9.5px; padding: 3px 6px; }
+  }
+  @media (max-width: 640px) {
+    .picker { grid-template-columns: 1fr; }
+    .result { grid-template-columns: repeat(2, 1fr); }
+    .panel h1 { letter-spacing: -1px; }
+    #touchControls { bottom: 96px; }
+    #minimap { width: 142px; }
+    .chip.chaser { font-size: 11px; padding: 5px 8px; }
+    .hud-btn { font-size: 12px; padding: 7px 9px; }
+  }
+</style>
+</head>
+<body class="in-menu">
+<canvas id="scene"></canvas>
+
+<div id="labelLayer">
+  <div id="lblMajor0" class="lbl lbl-major"></div>
+  <div id="lblMajor1" class="lbl lbl-major"></div>
+  <div id="lblMajor2" class="lbl lbl-major"></div>
+  <div id="lblMajor3" class="lbl lbl-major"></div>
+  <div id="lblMajor4" class="lbl lbl-major"></div>
+  <div id="lblMajor5" class="lbl lbl-major"></div>
+  <div id="lblJunction" class="lbl lbl-junction"></div>
+  <div id="lblBr0" class="lbl lbl-branch"></div>
+  <div id="lblBr1" class="lbl lbl-branch"></div>
+  <div id="lblBr2" class="lbl lbl-branch"></div>
+  <div id="lblBr3" class="lbl lbl-branch"></div>
+  <div id="lblBr4" class="lbl lbl-branch"></div>
+  <div id="lblBr5" class="lbl lbl-branch"></div>
+  <div id="lblBr6" class="lbl lbl-branch"></div>
+  <div id="lblBr7" class="lbl lbl-branch"></div>
+  <div id="lblNear" class="lbl lbl-near"></div>
+  <div id="lblGold" class="lbl lbl-gold"></div>
+</div>
+
+<div id="hud">
+  <div class="hud-top">
+    <div class="hud-left">
+      <div id="trainBadge">KTX</div>
+      <div class="chip"><span id="hudTime">00:00</span></div>
+      <div class="chip"><span id="hudSpeed">0 km/h</span></div>
+    </div>
+    <div id="carSlots">
+      <div class="slots-title">황금 열차량 <b id="hudCars">0 / 5</b></div>
+      <div class="slot-row">
+        <div class="slot"><svg viewBox="0 0 44 24"><rect x="3" y="4" width="38" height="12" rx="4"/><rect class="w" x="7.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="18.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="29.5" y="7.5" width="7" height="5" rx="1.5"/><circle cx="12" cy="19.5" r="2.4"/><circle cx="32" cy="19.5" r="2.4"/></svg></div>
+        <div class="slot"><svg viewBox="0 0 44 24"><rect x="3" y="4" width="38" height="12" rx="4"/><rect class="w" x="7.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="18.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="29.5" y="7.5" width="7" height="5" rx="1.5"/><circle cx="12" cy="19.5" r="2.4"/><circle cx="32" cy="19.5" r="2.4"/></svg></div>
+        <div class="slot"><svg viewBox="0 0 44 24"><rect x="3" y="4" width="38" height="12" rx="4"/><rect class="w" x="7.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="18.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="29.5" y="7.5" width="7" height="5" rx="1.5"/><circle cx="12" cy="19.5" r="2.4"/><circle cx="32" cy="19.5" r="2.4"/></svg></div>
+        <div class="slot"><svg viewBox="0 0 44 24"><rect x="3" y="4" width="38" height="12" rx="4"/><rect class="w" x="7.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="18.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="29.5" y="7.5" width="7" height="5" rx="1.5"/><circle cx="12" cy="19.5" r="2.4"/><circle cx="32" cy="19.5" r="2.4"/></svg></div>
+        <div class="slot"><svg viewBox="0 0 44 24"><rect x="3" y="4" width="38" height="12" rx="4"/><rect class="w" x="7.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="18.5" y="7.5" width="7" height="5" rx="1.5"/><rect class="w" x="29.5" y="7.5" width="7" height="5" rx="1.5"/><circle cx="12" cy="19.5" r="2.4"/><circle cx="32" cy="19.5" r="2.4"/></svg></div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div id="hudChaser" class="chip chaser safe">추격 열차 여유</div>
+      <button id="btnView" class="hud-btn" type="button">탑뷰 V</button>
+    </div>
+  </div>
+
+  <!-- 우측 상단 미니맵: 서울 경계·한강·350역 노선 + 내 열차·추격 열차·황금 열차량·Q 분기 -->
+  <div id="minimap" aria-label="서울 지하철 미니맵">
+    <div class="mm-head">
+      <span id="mmStation" class="mm-station">🚉 —</span>
+      <div class="mm-tabs" role="group" aria-label="미니맵 범위">
+        <button id="mmTabAll" class="mm-tab on" type="button" data-mm-mode="all" aria-pressed="true">전체</button>
+        <button id="mmTabNear" class="mm-tab" type="button" data-mm-mode="near" aria-pressed="false">주변</button>
+      </div>
+    </div>
+    <canvas id="mmCanvas"></canvas>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="gauge">
+      <div class="gauge-label"><span id="fuelLabel">연료 100% · KTX</span><span class="sub">이동 거리 비례 소모</span></div>
+      <div class="bar"><div id="fuelFill"></div></div>
+    </div>
+    <div class="gauge">
+      <div class="gauge-label"><span id="boostLabel">부스터 100%</span><span class="sub">Space</span></div>
+      <div class="bar"><div id="boostFill"></div></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="branchHud" class="hidden"></div>
+  <div id="hint">W/S 전진·후진 · Space 부스터 · Q 선로 전환(Shift+Q 역순) · 드래그 회전 · 휠 줌 · V 시점</div>
+
+  <div id="touchControls">
+    <div class="tgroup">
+      <button id="btnBack" class="tbtn" type="button">▼<small>후진 S</small></button>
+      <button id="btnFwd" class="tbtn" type="button">▲<small>전진 W</small></button>
+    </div>
+    <div class="tgroup">
+      <button id="btnSwitch" class="tbtn" type="button">⤴<small>분기 Q</small></button>
+      <button id="btnBoost" class="tbtn accent" type="button">⚡<small>부스터</small></button>
+    </div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay">
+  <div class="panel">
+    <div id="ovKicker" class="kicker">SEOUL METRO SURVIVAL · 3D</div>
+    <h1 id="ovTitle">기차게임 <span>3D</span></h1>
+    <p id="ovSub" class="subtitle">서울 350역, 한강과 여의도 국회의사당을 지나 빛나는 황금 열차량 5량을 모아라</p>
+    <div id="resultGrid" class="result hidden">
+      <div class="cell"><b id="resTime">00:00</b><span>기록 시간</span></div>
+      <div class="cell"><b id="resCars">0/5</b><span>황금 열차량</span></div>
+      <div class="cell"><b id="resSwitch">0회</b><span>분기 전환</span></div>
+      <div class="cell"><b id="resBest">--</b><span>최고 기록</span></div>
+    </div>
+    <div class="picker">
+      <button class="train-card ktx selected" data-train="ktx" type="button">
+        <span class="stripe"></span>
+        <h3>KTX</h3>
+        <div class="tag">코레일 블루 · 실버</div>
+        <div class="stat-row">
+          <span class="name">최고속도</span><span class="bar"><i style="width:94%"></i></span><span class="val">255</span>
+          <span class="name">가속력</span><span class="bar"><i style="width:72%"></i></span><span class="val">520</span>
+          <span class="name">연료통</span><span class="bar"><i style="width:96%"></i></span><span class="val">115</span>
+          <span class="name">연비</span><span class="bar"><i style="width:58%"></i></span><span class="val">0.012</span>
+        </div>
+        <div class="desc">최고속도가 빠르고 연료통이 커서 장거리·직선 구간에 강하다. 부스터 1.55×</div>
+      </button>
+      <button class="train-card srt" data-train="srt" type="button">
+        <span class="stripe"></span>
+        <h3>SRT</h3>
+        <div class="tag">SR 건설교통 · 버건디</div>
+        <div class="stat-row">
+          <span class="name">최고속도</span><span class="bar"><i style="width:88%"></i></span><span class="val">240</span>
+          <span class="name">가속력</span><span class="bar"><i style="width:90%"></i></span><span class="val">650</span>
+          <span class="name">연료통</span><span class="bar"><i style="width:83%"></i></span><span class="val">100</span>
+          <span class="name">연비</span><span class="bar"><i style="width:80%"></i></span><span class="val">0.0096</span>
+        </div>
+        <div class="desc">가속이 빠르고 연비·부스터 회복이 좋아 분기 많은 도심 주행에 강하다. 부스터 1.6×</div>
+      </button>
+    </div>
+    <button id="btnStart" class="start-btn" type="button">출발하기 ▶</button>
+    <ul class="rules">
+      <li>W/S 전진·후진</li>
+      <li>Space 부스터</li>
+      <li>Q 분기 전환</li>
+      <li>드래그 회전 · 휠 줌</li>
+      <li>V 추적 ↔ 탑뷰</li>
+      <li>연료는 이동 거리에 비례 소모</li>
+      <li>환승역·주요역 통과 시 연료 보급</li>
+      <li>황금 열차량 5량 수집 시 승리</li>
+    </ul>
+  </div>
+</div>
+
+<div id="fatal"></div>
+
+<!-- 오류 수집기 + Three.js 로드 감시 (검증용 · 페이지 자체 진단) -->
+<script>
+  window.__train3dErrors = [];
+  window.addEventListener('error', function (e) {
+    var msg = e && (e.message || (e.error && e.error.message)) || ('resource error: ' + (e && e.target && (e.target.src || e.target.tagName) || 'unknown'));
+    window.__train3dErrors.push(String(msg));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__train3dErrors.push('unhandledrejection: ' + String(e && e.reason));
+  });
+  (function () {
+    var orig = console.error;
+    console.error = function () {
+      try { window.__train3dErrors.push('console.error: ' + Array.prototype.slice.call(arguments).map(String).join(' ')); } catch (err) {}
+      return orig.apply(console, arguments);
+    };
+  })();
+  setTimeout(function () {
+    if (!window.__train3dBooted) {
+      var f = document.getElementById('fatal');
+      f.style.display = 'block';
+      f.textContent = '3D 엔진(Three.js)을 불러오지 못했습니다. 새로고침하거나 네트워크 연결을 확인해 주세요.';
+    }
+  }, 9000);
+</script>
+
+<script>
+// Three.js r160 위치 — 외부 CDN 없이 같은 오리진에서 자체 호스팅한다.
+//   · 고정 배포 https://finviz-tool.onrender.com/train3d  ->  /train3d/three.module.js (서버 내장)
+//   · 그 밖의 경로(예: 저장소 '-'의 train3d.html, 로컬 index.html)  ->  같은 폴더의 ./three.module.js
+window.__threeUrl = (function () {
+  var p = location.pathname;
+  if (/^\/train3d\/?$/.test(p)) return '/train3d/three.module.js';
+  return './three.module.js';
+})();
+</script>
+
+<script type="module">
+const THREE = await import(window.__threeUrl);
+
+// ============================================================================
+// RAIL DATA — projects/train-game/rail_data.js 를 그대로 인라인 (수정 없음)
+// KOREA_PROVINCES(서울 경계 폴리곤) · HAN_RIVER(한강 GPS 25점) · MAJOR_STATION_NAMES
+// STATIONS(서울 350역 {이름:[x,y]}) · RAIL_EDGES(427구간 [a,b,색,노선명])
+// ============================================================================
+// Seoul-Only Metro Network (True-scale equirectangular projection @ 37.555N)
+const KOREA_PROVINCES = [{"name": "서울특별시", "center": [1459.8, 1172.7], "polys": [[[150.0, 1216.1], [140.4, 1207.0], [156.4, 1198.2], [177.0, 1193.7], [206.0, 1158.7], [220.4, 1171.6], [215.2, 1144.6], [208.2, 1133.5], [214.8, 1124.7], [235.6, 1112.7], [246.9, 1069.9], [277.8, 1055.3], [300.4, 1012.5], [305.6, 1020.4], [314.7, 1009.7], [314.7, 1009.7], [312.9, 987.6], [355.6, 962.3], [359.5, 950.6], [354.3, 930.7], [338.2, 910.0], [334.7, 887.5], [339.9, 870.5], [367.8, 832.6], [420.3, 878.3], [457.3, 905.8], [472.5, 927.8], [517.7, 964.3], [543.4, 978.4], [574.7, 1002.1], [673.3, 1083.6], [673.3, 1068.6], [707.3, 1057.4], [732.1, 1045.3], [775.1, 1036.6], [808.9, 1035.4], [817.2, 1023.4], [811.6, 986.8], [816.3, 974.3], [831.5, 953.2], [862.9, 916.5], [875.1, 916.5], [864.6, 934.9], [865.9, 949.8], [876.8, 956.0], [899.9, 957.7], [929.4, 955.6], [949.0, 947.3], [949.0, 935.6], [958.1, 898.7], [959.0, 875.4], [950.7, 855.1], [952.0, 847.2], [963.7, 842.2], [952.9, 786.1], [962.0, 751.6], [971.1, 728.4], [982.4, 726.8], [984.1, 714.7], [993.7, 705.1], [992.9, 689.7], [1002.4, 672.3], [1003.7, 651.2], [988.0, 620.0], [1005.4, 611.3], [1018.1, 599.6], [1017.6, 561.0], [1024.6, 536.1], [989.8, 510.3], [979.8, 499.5], [1033.3, 532.8], [1096.4, 521.9], [1113.3, 507.4], [1139.8, 490.7], [1164.6, 484.1], [1175.0, 472.9], [1181.1, 457.2], [1202.8, 434.7], [1235.5, 423.9], [1237.6, 439.2], [1258.5, 455.9], [1274.5, 455.5], [1292.8, 471.7], [1300.7, 510.7], [1305.9, 552.6], [1330.2, 619.5], [1308.9, 645.8], [1352.3, 638.6], [1388.0, 626.2], [1402.3, 631.2], [1411.9, 621.7], [1455.0, 596.3], [1464.9, 563.9], [1452.8, 552.2], [1449.3, 540.6], [1460.6, 523.6], [1453.6, 496.1], [1445.0, 489.1], [1432.4, 464.6], [1428.0, 447.6], [1447.2, 444.2], [1465.8, 425.5], [1473.7, 413.1], [1479.3, 384.4], [1503.2, 378.2], [1514.5, 364.5], [1511.0, 358.6], [1513.6, 305.1], [1507.1, 275.6], [1502.8, 269.3], [1514.1, 263.9], [1531.5, 246.5], [1577.1, 228.2], [1601.5, 232.8], [1599.3, 190.0], [1607.6, 165.5], [1607.6, 140.6], [1622.3, 135.2], [1632.7, 124.4], [1641.9, 104.4], [1668.4, 107.8], [1682.3, 117.7], [1701.0, 118.5], [1715.3, 108.6], [1724.9, 121.1], [1727.5, 143.5], [1743.6, 177.2], [1763.6, 173.0], [1795.8, 150.9], [1807.5, 151.4], [1819.7, 173.0], [1840.6, 160.5], [1852.7, 217.4], [1877.0, 200.8], [1906.6, 188.3], [1923.1, 168.0], [1929.2, 153.9], [1963.6, 163.0], [1984.4, 162.2], [1995.3, 153.1], [2017.9, 145.9], [2035.3, 144.8], [2051.4, 158.9], [2051.8, 177.6], [2059.7, 188.0], [2091.8, 194.2], [2106.6, 191.3], [2124.4, 197.9], [2127.0, 224.1], [2105.8, 254.8], [2100.1, 272.7], [2112.2, 299.7], [2127.0, 344.5], [2115.7, 371.2], [2121.0, 388.2], [2113.1, 392.7], [2095.7, 422.7], [2102.2, 451.8], [2112.2, 475.9], [2103.1, 495.4], [2115.7, 533.9], [2133.5, 538.5], [2165.2, 527.8], [2194.4, 531.1], [2203.9, 546.9], [2215.7, 550.6], [2218.7, 563.0], [2213.5, 581.7], [2223.1, 595.0], [2221.3, 624.1], [2217.9, 632.8], [2184.0, 664.5], [2172.6, 707.2], [2181.4, 716.8], [2215.7, 714.3], [2245.2, 727.5], [2251.3, 744.2], [2247.9, 749.6], [2252.2, 778.3], [2248.3, 804.0], [2256.1, 835.9], [2232.6, 869.6], [2249.1, 904.5], [2247.9, 915.8], [2227.9, 921.5], [2209.1, 965.6], [2201.8, 996.0], [2168.8, 1017.1], [2155.3, 1051.2], [2153.6, 1068.6], [2158.3, 1079.0], [2173.5, 1086.4], [2155.3, 1160.9], [2155.7, 1169.2], [2177.9, 1199.5], [2207.9, 1185.4], [2225.7, 1181.6], [2239.2, 1197.0], [2251.8, 1177.0], [2285.7, 1146.3], [2319.5, 1125.9], [2353.5, 1112.7], [2373.5, 1108.9], [2441.3, 1108.9], [2488.7, 1074.9], [2522.6, 1046.2], [2547.8, 1029.5], [2568.7, 1029.2], [2597.8, 1019.6], [2609.9, 1012.5], [2607.4, 1028.8], [2599.6, 1034.5], [2601.3, 1060.7], [2613.9, 1081.5], [2622.2, 1104.0], [2623.9, 1123.1], [2639.6, 1169.6], [2635.2, 1223.5], [2644.7, 1246.5], [2643.5, 1274.7], [2623.0, 1274.3], [2601.3, 1284.3], [2590.8, 1281.3], [2538.3, 1288.8], [2526.5, 1285.9], [2487.8, 1341.9], [2483.5, 1343.6], [2468.7, 1371.4], [2466.5, 1405.9], [2444.3, 1436.6], [2434.3, 1458.3], [2422.2, 1459.9], [2416.6, 1479.4], [2420.5, 1504.4], [2400.4, 1515.2], [2387.4, 1560.4], [2396.5, 1575.0], [2394.3, 1584.6], [2420.5, 1600.8], [2434.0, 1601.5], [2452.6, 1595.0], [2460.0, 1603.2], [2487.0, 1611.5], [2493.9, 1601.5], [2515.7, 1624.1], [2506.5, 1658.1], [2507.4, 1668.0], [2491.7, 1707.9], [2439.6, 1746.2], [2433.0, 1759.4], [2430.4, 1797.7], [2413.9, 1796.8], [2408.7, 1822.6], [2366.1, 1820.9], [2344.8, 1817.2], [2344.3, 1864.6], [2332.7, 1869.6], [2307.9, 1862.4], [2297.0, 1855.9], [2299.1, 1868.7], [2287.0, 1882.4], [2252.7, 1911.1], [2249.1, 1938.0], [2240.9, 1937.6], [2219.2, 1915.2], [2185.3, 1909.4], [2174.4, 1911.5], [2171.8, 1927.3], [2144.0, 1953.0], [2109.7, 1958.9], [2081.3, 2004.9], [2077.4, 2038.2], [2045.7, 2062.3], [2029.6, 2071.0], [2004.5, 2062.7], [1982.2, 2062.3], [1981.9, 2083.5], [1991.8, 2098.4], [1966.2, 2149.6], [1942.7, 2160.7], [1915.7, 2154.5], [1869.6, 2163.3], [1833.1, 2149.1], [1827.5, 2131.6], [1795.8, 2095.5], [1771.0, 2091.8], [1762.7, 2086.4], [1760.1, 2071.8], [1768.8, 2063.1], [1778.4, 2041.0], [1775.8, 2007.5], [1763.6, 1986.7], [1771.9, 1963.8], [1758.8, 1926.5], [1756.7, 1896.1], [1736.2, 1885.3], [1728.8, 1887.4], [1718.0, 1923.1], [1707.5, 1942.2], [1678.4, 1956.3], [1636.6, 1966.7], [1613.7, 1959.7], [1604.9, 1948.9], [1576.2, 1897.0], [1578.9, 1883.7], [1571.5, 1869.6], [1565.8, 1874.1], [1532.8, 1873.3], [1527.6, 1877.4], [1534.0, 1899.8], [1530.1, 1913.5], [1508.5, 1918.1], [1481.5, 1941.8], [1444.0, 1958.4], [1397.6, 1970.1], [1380.7, 1990.0], [1373.3, 2007.5], [1355.9, 2015.3], [1335.8, 2031.6], [1333.6, 2039.5], [1338.0, 2063.6], [1327.5, 2076.8], [1304.1, 2085.5], [1245.8, 2092.2], [1239.4, 2089.3], [1221.1, 2100.9], [1192.0, 2111.3], [1176.8, 2098.4], [1177.6, 2077.3], [1170.7, 2066.0], [1133.7, 2037.3], [1132.9, 2023.2], [1121.1, 2001.6], [1120.2, 2008.2], [1094.6, 2031.9], [1075.0, 2067.3], [1062.8, 2078.8], [1029.9, 2085.5], [1018.1, 2100.1], [1018.9, 2107.5], [1007.2, 2125.0], [990.7, 2127.1], [968.9, 2123.8], [962.0, 2105.9], [945.0, 2088.4], [948.5, 2076.0], [940.7, 2054.4], [925.9, 2036.2], [925.0, 2016.2], [915.1, 1983.0], [889.8, 1986.3], [883.7, 1967.1], [869.0, 1956.0], [863.3, 1931.5], [868.5, 1920.6], [884.2, 1920.6], [873.7, 1905.7], [860.2, 1908.6], [848.6, 1895.7], [858.5, 1885.0], [819.4, 1823.5], [808.1, 1800.5], [791.5, 1758.2], [782.0, 1739.1], [785.9, 1730.8], [798.6, 1736.2], [811.6, 1717.5], [807.7, 1708.4], [789.8, 1714.6], [785.9, 1706.2], [795.1, 1691.3], [772.1, 1703.4], [767.7, 1686.0], [768.5, 1668.4], [757.2, 1666.0], [738.5, 1692.1], [721.1, 1699.7], [699.5, 1730.8], [690.7, 1733.7], [667.7, 1763.2], [633.8, 1762.3], [627.7, 1770.7], [623.8, 1823.5], [608.5, 1814.7], [581.2, 1811.8], [559.4, 1815.5], [550.3, 1797.7], [542.5, 1794.4], [519.0, 1807.2], [468.6, 1804.4], [458.1, 1828.0], [439.9, 1816.4], [443.9, 1804.4], [461.6, 1790.6], [469.4, 1774.4], [479.9, 1729.9], [491.2, 1719.9], [476.8, 1697.1], [439.5, 1677.1], [430.4, 1653.1], [436.8, 1641.9], [448.6, 1643.6], [469.9, 1631.5], [481.7, 1609.5], [487.3, 1582.9], [485.6, 1567.6], [509.4, 1559.6], [513.8, 1547.2], [497.3, 1546.3], [499.5, 1489.4], [505.2, 1475.7], [508.6, 1442.0], [520.7, 1430.9], [521.2, 1406.4], [500.3, 1394.7], [483.8, 1361.0], [486.8, 1349.9], [484.7, 1318.7], [426.0, 1318.2], [395.6, 1295.4], [363.4, 1303.4], [348.2, 1318.7], [349.0, 1340.7], [319.1, 1355.3], [315.1, 1323.7], [310.4, 1311.7], [296.0, 1294.2], [274.3, 1278.4], [256.5, 1278.4], [219.9, 1273.4], [204.3, 1256.0], [181.7, 1260.6], [157.8, 1233.5], [150.0, 1216.1]]]}];
+const HAN_RIVER = [[202.8, 878.2], [412.3, 946.1], [603.8, 1014.1], [723.6, 1089.6], [843.3, 1187.8], [939.1, 1270.8], [1022.9, 1301.0], [1100.7, 1361.4], [1172.5, 1414.3], [1238.4, 1452.0], [1298.2, 1504.9], [1406.0, 1527.6], [1519.7, 1504.9], [1627.5, 1429.4], [1681.4, 1369.0], [1771.1, 1369.0], [1872.9, 1399.2], [1956.7, 1414.3], [2034.5, 1429.4], [2136.3, 1429.4], [2208.1, 1353.9], [2226.1, 1301.0], [2280.0, 1202.9], [2417.7, 1112.2], [2597.2, 1059.4]];
+const MAJOR_STATION_NAMES = new Set(["가락시장", "가산디지털단지", "강남", "강남", "강남구청", "강동", "건대입구", "건대입구", "고속터미널", "고속터미널", "공덕", "교대", "구로", "구리", "군자", "김포공항", "김포공항", "까치산", "노량진", "노원", "노원", "논현", "당산", "대곡", "대림", "대방", "도곡", "동대문", "동대문역사문화공원", "동묘앞", "동작", "디지털미디어시티", "마곡나루", "보라매", "보문", "복정", "불광", "사당", "사당", "삼각지", "상봉", "샛강", "서울", "서울", "석계", "석촌", "선릉", "선정릉", "성수", "성신여대입구", "수서", "수서", "시청", "신길", "신논현", "신당", "신도림", "신도림", "신림", "신사", "신설동", "신촌", "약수", "양재", "여의도", "여의도", "연신내", "영등포구청", "오금", "옥수", "온수", "올림픽공원", "왕십리", "왕십리", "용산", "을지로3가", "을지로4가", "응암", "이수", "이촌", "잠실", "잠실", "종로3가", "종로3가", "종합운동장", "창동", "천호", "청구", "청량리", "충무로", "충정로", "태릉입구", "합정", "홍대입구", "홍대입구", "회기", "효창공원앞"]);
+const STATIONS = {"서울": [1382.7, 1204.0], "시청": [1413.2, 1133.3], "종각": [1448.6, 1095.6], "종로3가": [1502.3, 1093.9], "종로5가": [1561.0, 1089.8], "동대문": [1613.6, 1084.7], "신설동": [1697.6, 1051.0], "제기동": [1758.6, 1035.9], "청량리": [1828.4, 1019.0], "동묘앞": [1648.2, 1072.5], "까치산": [630.5, 1382.6], "을지로입구": [1445.3, 1127.4], "을지로3가": [1495.0, 1125.1], "을지로4가": [1535.4, 1122.7], "동대문역사문화공원": [1604.0, 1130.3], "신당": [1665.9, 1129.8], "상왕십리": [1725.2, 1139.1], "왕십리": [1771.5, 1162.9], "한양대": [1811.0, 1204.7], "뚝섬": [1833.5, 1269.5], "성수": [1884.8, 1288.7], "건대입구": [1964.1, 1320.6], "구의": [2065.7, 1345.1], "강변": [2116.5, 1360.2], "잠실나루": [2171.2, 1469.5], "잠실": [2149.0, 1525.2], "잠실새내": [2065.8, 1537.7], "종합운동장": [1991.7, 1541.7], "삼성": [1928.0, 1559.1], "선릉": [1838.0, 1593.6], "역삼": [1767.7, 1620.7], "강남": [1717.0, 1640.4], "교대": [1636.0, 1671.3], "서초": [1595.7, 1686.8], "방배": [1535.5, 1765.6], "사당": [1439.7, 1802.9], "낙성대": [1331.7, 1798.4], "서울대입구": [1266.8, 1767.4], "봉천": [1200.6, 1758.5], "신림": [1128.1, 1744.9], "신대방": [1031.7, 1719.3], "구로디지털단지": [959.8, 1736.8], "대림": [921.0, 1676.4], "신도림": [898.5, 1559.2], "문래": [919.7, 1489.8], "영등포구청": [930.8, 1431.2], "당산": [966.7, 1362.9], "합정": [1038.2, 1248.0], "홍대입구": [1092.6, 1197.2], "신촌": [1171.9, 1209.3], "이대": [1225.8, 1197.3], "아현": [1286.7, 1192.2], "충정로": [1336.9, 1174.6], "용답": [1854.2, 1157.1], "신답": [1831.3, 1098.3], "도림천": [846.8, 1515.8], "양천구청": [745.1, 1532.6], "신정네거리": [668.8, 1473.0], "용두": [1777.8, 1066.8], "지축": [1033.3, 507.2], "구파발": [1063.7, 594.2], "연신내": [1076.5, 724.9], "불광": [1131.7, 793.9], "녹번": [1165.1, 864.0], "홍제": [1215.0, 954.8], "무악재": [1251.1, 1001.6], "독립문": [1297.6, 1062.9], "경복궁": [1391.5, 1053.0], "안국": [1462.7, 1047.6], "충무로": [1514.8, 1162.2], "동대입구": [1581.2, 1179.8], "약수": [1614.7, 1213.8], "금호": [1644.1, 1261.2], "옥수": [1653.2, 1311.2], "압구정": [1720.3, 1428.1], "신사": [1670.9, 1501.6], "잠원": [1619.2, 1527.6], "고속터미널": [1579.1, 1588.3], "남부터미널": [1647.2, 1739.4], "양재": [1754.6, 1742.2], "매봉": [1830.5, 1723.0], "도곡": [1883.1, 1692.7], "대치": [1929.5, 1666.5], "학여울": [1973.8, 1650.0], "대청": [2025.7, 1674.0], "일원": [2053.5, 1747.4], "수서": [2159.8, 1720.1], "가락시장": [2254.2, 1683.7], "경찰병원": [2293.1, 1657.8], "오금": [2317.9, 1608.4], "별내별가람": [2245.1, 358.4], "불암산": [2022.6, 341.4], "상계": [1987.8, 413.2], "노원": [1927.9, 445.7], "창동": [1838.8, 468.0], "쌍문": [1755.5, 506.1], "수유": [1701.5, 585.7], "미아": [1706.2, 671.0], "미아사거리": [1729.7, 770.4], "길음": [1699.6, 845.0], "성신여대입구": [1650.9, 924.4], "한성대입구": [1585.3, 958.4], "혜화": [1561.2, 1005.7], "명동": [1467.5, 1165.4], "회현": [1420.0, 1182.5], "숙대입구": [1382.6, 1287.6], "삼각지": [1388.0, 1365.5], "신용산": [1357.4, 1406.1], "이촌": [1392.9, 1456.0], "동작": [1431.0, 1598.8], "이수": [1443.8, 1719.9], "남태령": [1484.3, 1895.0], "남영": [1377.1, 1319.2], "용산": [1338.8, 1400.0], "노량진": [1200.5, 1519.5], "대방": [1109.1, 1524.6], "영등포": [995.4, 1506.7], "회기": [1896.5, 949.1], "외대앞": [1930.2, 899.6], "신이문": [1952.8, 856.8], "석계": [1942.3, 755.8], "광운대": [1919.7, 692.6], "월계": [1901.9, 620.6], "녹천": [1857.4, 533.8], "신길": [1057.2, 1497.2], "선바위": [1562.6, 1989.3], "경마공원": [1596.9, 2048.7], "대공원": [1588.4, 2111.1], "과천": [1528.1, 2133.1], "정부과천청사": [1488.6, 2181.1], "구로": [843.5, 1601.7], "가산디지털단지": [847.0, 1764.9], "금천구청": [917.2, 1959.8], "석수": [964.4, 2115.3], "독산": [888.2, 1882.5], "개봉": [702.6, 1665.7], "오류동": [619.1, 1668.0], "역곡": [422.0, 1737.9], "구일": [766.7, 1656.1], "소사": [326.4, 1755.9], "온수": [492.5, 1684.1], "방학": [1814.8, 361.1], "도봉": [1822.2, 270.8], "도봉산": [1825.3, 194.0], "원흥": [790.8, 487.7], "삼송": [924.4, 469.7], "원당": [609.2, 469.6], "화정": [547.0, 608.5], "대곡": [418.4, 631.8], "백석": [281.2, 546.1], "방화": [429.2, 1039.2], "개화산": [393.3, 1078.6], "김포공항": [360.0, 1156.3], "송정": [424.6, 1163.6], "마곡": [501.1, 1173.1], "발산": [577.7, 1182.5], "우장산": [569.9, 1256.7], "화곡": [594.5, 1311.7], "신정": [688.7, 1436.9], "목동": [737.3, 1428.7], "오목교": [801.7, 1440.3], "양평": [868.3, 1432.3], "영등포시장": [981.8, 1453.9], "여의도": [1096.6, 1462.0], "여의나루": [1147.4, 1421.5], "마포": [1226.7, 1325.8], "공덕": [1256.7, 1293.4], "애오개": [1290.6, 1221.0], "서대문": [1349.9, 1128.8], "광화문": [1409.4, 1084.7], "청구": [1632.2, 1170.9], "신금호": [1671.8, 1214.2], "행당": [1726.1, 1193.1], "마장": [1806.6, 1126.8], "답십리": [1864.9, 1121.1], "장한평": [1936.4, 1161.8], "군자": [2025.9, 1194.5], "아차산": [2086.1, 1233.0], "광나루": [2169.1, 1283.6], "천호": [2289.2, 1334.5], "강동": [2342.8, 1355.3], "길동": [2388.2, 1338.6], "굽은다리": [2404.7, 1282.6], "명일": [2411.7, 1238.2], "고덕": [2472.8, 1210.4], "상일동": [2545.6, 1197.5], "둔촌동": [2365.1, 1415.9], "올림픽공원": [2333.6, 1503.3], "방이": [2304.2, 1559.6], "개롱": [2356.7, 1640.1], "거여": [2411.6, 1677.0], "마천": [2464.3, 1663.7], "강일": [2603.3, 1191.4], "응암": [1044.3, 881.3], "역촌": [1087.3, 824.9], "독바위": [1148.8, 731.6], "구산": [1054.3, 786.1], "새절": [1032.5, 937.5], "증산": [1009.6, 991.5], "디지털미디어시티": [959.1, 1051.2], "월드컵경기장": [945.5, 1101.4], "마포구청": [971.1, 1146.0], "망원": [1011.7, 1202.6], "상수": [1088.2, 1265.5], "광흥창": [1142.4, 1267.3], "대흥": [1203.7, 1265.3], "효창공원앞": [1318.3, 1329.1], "녹사평": [1469.7, 1363.8], "이태원": [1515.9, 1365.3], "한강진": [1560.0, 1327.0], "버티고개": [1591.2, 1263.8], "창신": [1640.9, 1023.4], "보문": [1667.7, 980.7], "안암": [1723.4, 974.4], "고려대": [1766.7, 943.6], "월곡": [1798.0, 856.1], "상월곡": [1840.0, 822.3], "돌곶이": [1887.4, 791.2], "태릉입구": [1997.1, 739.8], "화랑대": [2053.1, 720.5], "봉화산": [2095.8, 739.0], "신내": [2174.2, 775.7], "수락산": [1880.8, 283.1], "마들": [1895.1, 379.9], "중계": [1933.3, 530.4], "하계": [1956.7, 596.0], "공릉": [1986.5, 677.0], "먹골": [2014.9, 790.3], "중화": [2024.1, 850.9], "상봉": [2062.7, 903.3], "면목": [2073.5, 956.2], "사가정": [2079.4, 1014.7], "용마산": [2069.3, 1068.8], "중곡": [2054.2, 1128.3], "어린이대공원": [1996.5, 1263.6], "자양": [1949.0, 1387.4], "청담": [1860.0, 1481.5], "강남구청": [1796.4, 1496.0], "학동": [1739.6, 1518.0], "논현": [1677.7, 1541.8], "반포": [1619.8, 1564.0], "내방": [1511.0, 1719.0], "남성": [1376.7, 1741.3], "숭실대입구": [1272.2, 1654.0], "상도": [1238.1, 1604.6], "장승배기": [1184.6, 1589.1], "신대방삼거리": [1120.0, 1627.9], "보라매": [1071.4, 1626.3], "신풍": [1009.7, 1624.9], "남구로": [875.4, 1730.1], "철산": [760.8, 1805.7], "광명사거리": [680.8, 1782.2], "천왕": [584.0, 1726.2], "별내": [2311.7, 549.6], "다산": [2446.4, 686.6], "동구릉": [2358.1, 790.9], "구리": [2392.1, 851.3], "장자호수공원": [2375.3, 967.1], "암사역사공원": [2373.1, 1194.0], "암사": [2313.0, 1247.2], "강동구청": [2270.8, 1396.6], "몽촌토성": [2224.5, 1492.1], "석촌": [2190.2, 1585.0], "송파": [2220.8, 1627.4], "문정": [2282.8, 1731.9], "장지": [2305.3, 1787.2], "복정": [2308.4, 1844.6], "산성": [2447.2, 1951.3], "남한산성입구": [2506.5, 1991.4], "단대오거리": [2487.9, 2040.6], "신흥": [2433.2, 2071.6], "수진": [2393.3, 2097.1], "모란": [2327.4, 2124.2], "남위례": [2382.0, 1906.3], "까치울": [418.0, 1578.6], "부천종합운동장": [336.5, 1585.1], "춘의": [275.0, 1598.2], "개화": [339.4, 1032.3], "공항시장": [416.3, 1144.5], "신방화": [452.2, 1116.0], "마곡나루": [517.7, 1121.9], "양천향교": [600.2, 1109.7], "가양": [682.1, 1164.3], "증미": [718.0, 1188.9], "등촌": [739.9, 1239.8], "염창": [799.7, 1271.2], "신목동": [849.6, 1292.2], "선유도": [914.5, 1340.5], "국회의사당": [1058.0, 1413.5], "샛강": [1121.0, 1495.1], "노들": [1268.9, 1529.6], "흑석": [1331.8, 1558.6], "구반포": [1473.2, 1615.2], "신반포": [1526.0, 1599.3], "사평": [1640.8, 1594.3], "신논현": [1695.8, 1592.2], "언주": [1752.4, 1570.7], "선정릉": [1811.6, 1548.1], "삼성중앙": [1868.6, 1527.5], "봉은사": [1910.3, 1518.3], "삼전": [2071.7, 1591.5], "석촌고분": [2128.0, 1607.3], "송파나루": [2222.8, 1546.1], "한성백제": [2245.3, 1502.1], "둔촌오륜": [2379.5, 1479.7], "중앙보훈병원": [2438.5, 1408.2], "가좌": [1039.9, 1107.6], "강매": [619.0, 777.0], "곡산": [363.6, 525.3], "능곡": [477.5, 729.1], "도농": [2514.1, 804.5], "망우": [2102.3, 876.0], "백마": [318.9, 430.0], "서강대": [1162.9, 1232.1], "수색": [925.2, 1015.2], "양원": [2255.1, 861.0], "중랑": [2005.5, 908.8], "풍산": [270.7, 325.6], "한국항공대": [761.2, 847.2], "행신": [556.3, 779.1], "관악산": [1220.1, 1858.5], "당곡": [1116.1, 1700.9], "보라매공원": [1060.3, 1661.8], "보라매병원": [1094.0, 1678.9], "서울대벤처타운": [1154.4, 1836.8], "서울지방병무청": [1087.4, 1580.1], "서원": [1149.9, 1789.8], "4.19민주묘지": [1631.7, 496.5], "가오리": [1650.3, 556.3], "북한산보국문": [1598.5, 777.5], "북한산우이": [1625.8, 396.1], "삼양": [1658.4, 666.3], "삼양사거리": [1672.3, 708.7], "솔밭공원": [1629.0, 447.2], "솔샘": [1630.9, 716.8], "정릉": [1630.2, 849.6], "화계": [1654.4, 611.8], "가천대": [2308.0, 2012.4], "개포동": [1944.9, 1707.9], "구룡": [1905.8, 1724.0], "대모산입구": [1984.9, 1691.1], "서울숲": [1817.2, 1296.1], "압구정로데오": [1792.4, 1418.9], "태평": [2314.4, 2080.0], "한티": [1866.2, 1654.3], "양재시민의숲": [1779.6, 1845.0], "청계산입구": [1874.9, 2013.0], "서빙고": [1480.0, 1477.6], "한남": [1603.4, 1404.0], "응봉": [1758.1, 1244.9]};
+const RAIL_EDGES = [["4.19민주묘지", "가오리", "#B0CE18", "우이신설"], ["4.19민주묘지", "솔밭공원", "#B0CE18", "우이신설"], ["가락시장", "경찰병원", "#EF7C1C", "3호선"], ["가락시장", "문정", "#E6186C", "8호선"], ["가락시장", "송파", "#E6186C", "8호선"], ["가락시장", "수서", "#EF7C1C", "3호선"], ["가산디지털단지", "구로", "#0052A4", "1호선"], ["가산디지털단지", "남구로", "#747F00", "7호선"], ["가산디지털단지", "독산", "#0052A4", "1호선"], ["가산디지털단지", "철산", "#747F00", "7호선"], ["가양", "양천향교", "#C8A96E", "9호선"], ["가양", "증미", "#C8A96E", "9호선"], ["가오리", "화계", "#B0CE18", "우이신설"], ["가좌", "디지털미디어시티", "#77C4A3", "경의중앙"], ["가좌", "신촌", "#77C4A3", "경의중앙"], ["가천대", "복정", "#F5A200", "수인분당"], ["가천대", "태평", "#F5A200", "수인분당"], ["강남", "교대", "#00A84D", "2호선"], ["강남", "신논현", "#D4003B", "신분당"], ["강남", "양재", "#D4003B", "신분당"], ["강남", "역삼", "#00A84D", "2호선"], ["강남구청", "선정릉", "#F5A200", "수인분당"], ["강남구청", "압구정로데오", "#F5A200", "수인분당"], ["강남구청", "청담", "#747F00", "7호선"], ["강남구청", "학동", "#747F00", "7호선"], ["강동", "길동", "#996CAC", "5호선"], ["강동", "둔촌동", "#996CAC", "5호선"], ["강동", "천호", "#996CAC", "5호선"], ["강동구청", "몽촌토성", "#E6186C", "8호선"], ["강동구청", "천호", "#E6186C", "8호선"], ["강매", "한국항공대", "#77C4A3", "경의중앙"], ["강매", "행신", "#77C4A3", "경의중앙"], ["강변", "구의", "#00A84D", "2호선"], ["강변", "잠실나루", "#00A84D", "2호선"], ["강일", "상일동", "#996CAC", "5호선"], ["개롱", "거여", "#996CAC", "5호선"], ["개롱", "오금", "#996CAC", "5호선"], ["개봉", "구일", "#0052A4", "1호선"], ["개봉", "오류동", "#0052A4", "1호선"], ["개포동", "구룡", "#F5A200", "수인분당"], ["개포동", "대모산입구", "#F5A200", "수인분당"], ["개화", "김포공항", "#C8A96E", "9호선"], ["개화산", "김포공항", "#996CAC", "5호선"], ["개화산", "방화", "#996CAC", "5호선"], ["거여", "마천", "#996CAC", "5호선"], ["건대입구", "구의", "#00A84D", "2호선"], ["건대입구", "성수", "#00A84D", "2호선"], ["건대입구", "어린이대공원", "#747F00", "7호선"], ["건대입구", "자양", "#747F00", "7호선"], ["경마공원", "대공원", "#00A5DE", "4호선"], ["경마공원", "선바위", "#00A5DE", "4호선"], ["경복궁", "독립문", "#EF7C1C", "3호선"], ["경복궁", "안국", "#EF7C1C", "3호선"], ["경찰병원", "오금", "#EF7C1C", "3호선"], ["고덕", "명일", "#996CAC", "5호선"], ["고덕", "상일동", "#996CAC", "5호선"], ["고려대", "안암", "#CD7C2F", "6호선"], ["고려대", "월곡", "#CD7C2F", "6호선"], ["고속터미널", "교대", "#EF7C1C", "3호선"], ["고속터미널", "내방", "#747F00", "7호선"], ["고속터미널", "반포", "#747F00", "7호선"], ["고속터미널", "사평", "#C8A96E", "9호선"], ["고속터미널", "신반포", "#C8A96E", "9호선"], ["고속터미널", "잠원", "#EF7C1C", "3호선"], ["곡산", "대곡", "#77C4A3", "경의중앙"], ["곡산", "백마", "#77C4A3", "경의중앙"], ["공덕", "대흥", "#CD7C2F", "6호선"], ["공덕", "마포", "#996CAC", "5호선"], ["공덕", "서강대", "#77C4A3", "경의중앙"], ["공덕", "서울", "#0090D2", "공항철도"], ["공덕", "애오개", "#996CAC", "5호선"], ["공덕", "홍대입구", "#0090D2", "공항철도"], ["공덕", "효창공원앞", "#77C4A3", "경의중앙"], ["공릉", "태릉입구", "#747F00", "7호선"], ["공릉", "하계", "#747F00", "7호선"], ["공항시장", "김포공항", "#C8A96E", "9호선"], ["공항시장", "신방화", "#C8A96E", "9호선"], ["과천", "대공원", "#00A5DE", "4호선"], ["과천", "정부과천청사", "#00A5DE", "4호선"], ["관악산", "서울대벤처타운", "#6789CA", "신림선"], ["광나루", "아차산", "#996CAC", "5호선"], ["광나루", "천호", "#996CAC", "5호선"], ["광명사거리", "천왕", "#747F00", "7호선"], ["광명사거리", "철산", "#747F00", "7호선"], ["광운대", "석계", "#0052A4", "1호선"], ["광운대", "월계", "#0052A4", "1호선"], ["광화문", "서대문", "#996CAC", "5호선"], ["광화문", "종로3가", "#996CAC", "5호선"], ["광흥창", "대흥", "#CD7C2F", "6호선"], ["광흥창", "상수", "#CD7C2F", "6호선"], ["교대", "남부터미널", "#EF7C1C", "3호선"], ["교대", "서초", "#00A84D", "2호선"], ["구로", "구일", "#0052A4", "1호선"], ["구로", "신도림", "#0052A4", "1호선"], ["구로디지털단지", "대림", "#00A84D", "2호선"], ["구로디지털단지", "신대방", "#00A84D", "2호선"], ["구룡", "도곡", "#F5A200", "수인분당"], ["구리", "도농", "#77C4A3", "경의중앙"], ["구리", "동구릉", "#E6186C", "8호선"], ["구리", "양원", "#77C4A3", "경의중앙"], ["구리", "장자호수공원", "#E6186C", "8호선"], ["구반포", "동작", "#C8A96E", "9호선"], ["구반포", "신반포", "#C8A96E", "9호선"], ["구산", "연신내", "#CD7C2F", "6호선"], ["구산", "응암", "#CD7C2F", "6호선"], ["구파발", "연신내", "#EF7C1C", "3호선"], ["구파발", "지축", "#EF7C1C", "3호선"], ["국회의사당", "당산", "#C8A96E", "9호선"], ["국회의사당", "여의도", "#C8A96E", "9호선"], ["군자", "아차산", "#996CAC", "5호선"], ["군자", "어린이대공원", "#747F00", "7호선"], ["군자", "장한평", "#996CAC", "5호선"], ["군자", "중곡", "#747F00", "7호선"], ["굽은다리", "길동", "#996CAC", "5호선"], ["굽은다리", "명일", "#996CAC", "5호선"], ["금천구청", "독산", "#0052A4", "1호선"], ["금천구청", "석수", "#0052A4", "1호선"], ["금호", "약수", "#EF7C1C", "3호선"], ["금호", "옥수", "#EF7C1C", "3호선"], ["길음", "미아사거리", "#00A5DE", "4호선"], ["길음", "성신여대입구", "#00A5DE", "4호선"], ["김포공항", "마곡나루", "#0090D2", "공항철도"], ["김포공항", "송정", "#996CAC", "5호선"], ["까치산", "신정", "#996CAC", "5호선"], ["까치산", "신정네거리", "#00A84D", "2호선"], ["까치산", "화곡", "#996CAC", "5호선"], ["까치울", "부천종합운동장", "#747F00", "7호선"], ["까치울", "온수", "#747F00", "7호선"], ["낙성대", "사당", "#00A84D", "2호선"], ["낙성대", "서울대입구", "#00A84D", "2호선"], ["남구로", "대림", "#747F00", "7호선"], ["남부터미널", "양재", "#EF7C1C", "3호선"], ["남성", "숭실대입구", "#747F00", "7호선"], ["남성", "이수", "#747F00", "7호선"], ["남영", "서울", "#0052A4", "1호선"], ["남영", "용산", "#0052A4", "1호선"], ["남위례", "복정", "#E6186C", "8호선"], ["남위례", "산성", "#E6186C", "8호선"], ["남태령", "사당", "#00A5DE", "4호선"], ["남태령", "선바위", "#00A5DE", "4호선"], ["남한산성입구", "단대오거리", "#E6186C", "8호선"], ["남한산성입구", "산성", "#E6186C", "8호선"], ["내방", "이수", "#747F00", "7호선"], ["노들", "노량진", "#C8A96E", "9호선"], ["노들", "흑석", "#C8A96E", "9호선"], ["노량진", "대방", "#0052A4", "1호선"], ["노량진", "샛강", "#C8A96E", "9호선"], ["노량진", "용산", "#0052A4", "1호선"], ["노원", "마들", "#747F00", "7호선"], ["노원", "상계", "#00A5DE", "4호선"], ["노원", "중계", "#747F00", "7호선"], ["노원", "창동", "#00A5DE", "4호선"], ["녹번", "불광", "#EF7C1C", "3호선"], ["녹번", "홍제", "#EF7C1C", "3호선"], ["녹사평", "삼각지", "#CD7C2F", "6호선"], ["녹사평", "이태원", "#CD7C2F", "6호선"], ["녹천", "월계", "#0052A4", "1호선"], ["녹천", "창동", "#0052A4", "1호선"], ["논현", "반포", "#747F00", "7호선"], ["논현", "신논현", "#D4003B", "신분당"], ["논현", "신사", "#D4003B", "신분당"], ["논현", "학동", "#747F00", "7호선"], ["능곡", "대곡", "#77C4A3", "경의중앙"], ["능곡", "행신", "#77C4A3", "경의중앙"], ["다산", "동구릉", "#E6186C", "8호선"], ["다산", "별내", "#E6186C", "8호선"], ["단대오거리", "신흥", "#E6186C", "8호선"], ["답십리", "마장", "#996CAC", "5호선"], ["답십리", "장한평", "#996CAC", "5호선"], ["당곡", "보라매병원", "#6789CA", "신림선"], ["당곡", "신림", "#6789CA", "신림선"], ["당산", "선유도", "#C8A96E", "9호선"], ["당산", "영등포구청", "#00A84D", "2호선"], ["당산", "합정", "#00A84D", "2호선"], ["대곡", "백석", "#EF7C1C", "3호선"], ["대곡", "화정", "#EF7C1C", "3호선"], ["대림", "신도림", "#00A84D", "2호선"], ["대림", "신풍", "#747F00", "7호선"], ["대모산입구", "수서", "#F5A200", "수인분당"], ["대방", "샛강", "#6789CA", "신림선"], ["대방", "서울지방병무청", "#6789CA", "신림선"], ["대방", "신길", "#0052A4", "1호선"], ["대청", "일원", "#EF7C1C", "3호선"], ["대청", "학여울", "#EF7C1C", "3호선"], ["대치", "도곡", "#EF7C1C", "3호선"], ["대치", "학여울", "#EF7C1C", "3호선"], ["도곡", "매봉", "#EF7C1C", "3호선"], ["도곡", "한티", "#F5A200", "수인분당"], ["도림천", "신도림", "#00A84D", "2호선"], ["도림천", "양천구청", "#00A84D", "2호선"], ["도봉", "도봉산", "#0052A4", "1호선"], ["도봉", "방학", "#0052A4", "1호선"], ["도봉산", "수락산", "#747F00", "7호선"], ["독립문", "무악재", "#EF7C1C", "3호선"], ["독바위", "불광", "#CD7C2F", "6호선"], ["독바위", "연신내", "#CD7C2F", "6호선"], ["돌곶이", "상월곡", "#CD7C2F", "6호선"], ["돌곶이", "석계", "#CD7C2F", "6호선"], ["동대문", "동대문역사문화공원", "#00A5DE", "4호선"], ["동대문", "동묘앞", "#0052A4", "1호선"], ["동대문", "종로5가", "#0052A4", "1호선"], ["동대문", "혜화", "#00A5DE", "4호선"], ["동대문역사문화공원", "신당", "#00A84D", "2호선"], ["동대문역사문화공원", "을지로4가", "#996CAC", "5호선"], ["동대문역사문화공원", "청구", "#996CAC", "5호선"], ["동대문역사문화공원", "충무로", "#00A5DE", "4호선"], ["동대입구", "약수", "#EF7C1C", "3호선"], ["동대입구", "충무로", "#EF7C1C", "3호선"], ["동묘앞", "신당", "#CD7C2F", "6호선"], ["동묘앞", "신설동", "#0052A4", "1호선"], ["동묘앞", "창신", "#CD7C2F", "6호선"], ["동작", "이수", "#00A5DE", "4호선"], ["동작", "이촌", "#00A5DE", "4호선"], ["동작", "흑석", "#C8A96E", "9호선"], ["둔촌동", "올림픽공원", "#996CAC", "5호선"], ["둔촌오륜", "올림픽공원", "#C8A96E", "9호선"], ["둔촌오륜", "중앙보훈병원", "#C8A96E", "9호선"], ["등촌", "염창", "#C8A96E", "9호선"], ["등촌", "증미", "#C8A96E", "9호선"], ["디지털미디어시티", "마곡나루", "#0090D2", "공항철도"], ["디지털미디어시티", "수색", "#77C4A3", "경의중앙"], ["디지털미디어시티", "월드컵경기장", "#CD7C2F", "6호선"], ["디지털미디어시티", "증산", "#CD7C2F", "6호선"], ["디지털미디어시티", "홍대입구", "#0090D2", "공항철도"], ["뚝섬", "성수", "#00A84D", "2호선"], ["뚝섬", "한양대", "#00A84D", "2호선"], ["마곡", "발산", "#996CAC", "5호선"], ["마곡", "송정", "#996CAC", "5호선"], ["마곡나루", "신방화", "#C8A96E", "9호선"], ["마곡나루", "양천향교", "#C8A96E", "9호선"], ["마들", "수락산", "#747F00", "7호선"], ["마장", "왕십리", "#996CAC", "5호선"], ["마포", "여의나루", "#996CAC", "5호선"], ["마포구청", "망원", "#CD7C2F", "6호선"], ["마포구청", "월드컵경기장", "#CD7C2F", "6호선"], ["망우", "상봉", "#77C4A3", "경의중앙"], ["망우", "양원", "#77C4A3", "경의중앙"], ["망원", "합정", "#CD7C2F", "6호선"], ["매봉", "양재", "#EF7C1C", "3호선"], ["먹골", "중화", "#747F00", "7호선"], ["먹골", "태릉입구", "#747F00", "7호선"], ["면목", "사가정", "#747F00", "7호선"], ["면목", "상봉", "#747F00", "7호선"], ["명동", "충무로", "#00A5DE", "4호선"], ["명동", "회현", "#00A5DE", "4호선"], ["모란", "수진", "#E6186C", "8호선"], ["모란", "태평", "#F5A200", "수인분당"], ["목동", "신정", "#996CAC", "5호선"], ["목동", "오목교", "#996CAC", "5호선"], ["몽촌토성", "잠실", "#E6186C", "8호선"], ["무악재", "홍제", "#EF7C1C", "3호선"], ["문래", "신도림", "#00A84D", "2호선"], ["문래", "영등포구청", "#00A84D", "2호선"], ["문정", "장지", "#E6186C", "8호선"], ["미아", "미아사거리", "#00A5DE", "4호선"], ["미아", "수유", "#00A5DE", "4호선"], ["발산", "우장산", "#996CAC", "5호선"], ["방배", "사당", "#00A84D", "2호선"], ["방배", "서초", "#00A84D", "2호선"], ["방이", "오금", "#996CAC", "5호선"], ["방이", "올림픽공원", "#996CAC", "5호선"], ["방학", "창동", "#0052A4", "1호선"], ["백마", "풍산", "#77C4A3", "경의중앙"], ["버티고개", "약수", "#CD7C2F", "6호선"], ["버티고개", "한강진", "#CD7C2F", "6호선"], ["별내별가람", "불암산", "#00A5DE", "4호선"], ["보라매", "보라매공원", "#6789CA", "신림선"], ["보라매", "서울지방병무청", "#6789CA", "신림선"], ["보라매", "신대방삼거리", "#747F00", "7호선"], ["보라매", "신풍", "#747F00", "7호선"], ["보라매공원", "보라매병원", "#6789CA", "신림선"], ["보문", "성신여대입구", "#B0CE18", "우이신설"], ["보문", "신설동", "#B0CE18", "우이신설"], ["보문", "안암", "#CD7C2F", "6호선"], ["보문", "창신", "#CD7C2F", "6호선"], ["복정", "수서", "#F5A200", "수인분당"], ["복정", "장지", "#E6186C", "8호선"], ["봉은사", "삼성중앙", "#C8A96E", "9호선"], ["봉은사", "종합운동장", "#C8A96E", "9호선"], ["봉천", "서울대입구", "#00A84D", "2호선"], ["봉천", "신림", "#00A84D", "2호선"], ["봉화산", "신내", "#CD7C2F", "6호선"], ["봉화산", "화랑대", "#CD7C2F", "6호선"], ["부천종합운동장", "춘의", "#747F00", "7호선"], ["북한산보국문", "솔샘", "#B0CE18", "우이신설"], ["북한산보국문", "정릉", "#B0CE18", "우이신설"], ["북한산우이", "솔밭공원", "#B0CE18", "우이신설"], ["불광", "역촌", "#CD7C2F", "6호선"], ["불광", "연신내", "#EF7C1C", "3호선"], ["불암산", "상계", "#00A5DE", "4호선"], ["사가정", "용마산", "#747F00", "7호선"], ["사당", "이수", "#00A5DE", "4호선"], ["사평", "신논현", "#C8A96E", "9호선"], ["삼각지", "숙대입구", "#00A5DE", "4호선"], ["삼각지", "신용산", "#00A5DE", "4호선"], ["삼각지", "효창공원앞", "#CD7C2F", "6호선"], ["삼성", "선릉", "#00A84D", "2호선"], ["삼성", "종합운동장", "#00A84D", "2호선"], ["삼성중앙", "선정릉", "#C8A96E", "9호선"], ["삼송", "원흥", "#EF7C1C", "3호선"], ["삼송", "지축", "#EF7C1C", "3호선"], ["삼양", "삼양사거리", "#B0CE18", "우이신설"], ["삼양", "화계", "#B0CE18", "우이신설"], ["삼양사거리", "솔샘", "#B0CE18", "우이신설"], ["삼전", "석촌고분", "#C8A96E", "9호선"], ["삼전", "종합운동장", "#C8A96E", "9호선"], ["상도", "숭실대입구", "#747F00", "7호선"], ["상도", "장승배기", "#747F00", "7호선"], ["상봉", "중랑", "#77C4A3", "경의중앙"], ["상봉", "중화", "#747F00", "7호선"], ["상수", "합정", "#CD7C2F", "6호선"], ["상왕십리", "신당", "#00A84D", "2호선"], ["상왕십리", "왕십리", "#00A84D", "2호선"], ["상월곡", "월곡", "#CD7C2F", "6호선"], ["새절", "응암", "#CD7C2F", "6호선"], ["새절", "증산", "#CD7C2F", "6호선"], ["샛강", "여의도", "#C8A96E", "9호선"], ["서강대", "홍대입구", "#77C4A3", "경의중앙"], ["서대문", "충정로", "#996CAC", "5호선"], ["서빙고", "이촌", "#77C4A3", "경의중앙"], ["서빙고", "한남", "#77C4A3", "경의중앙"], ["서울", "숙대입구", "#00A5DE", "4호선"], ["서울", "시청", "#0052A4", "1호선"], ["서울", "신촌", "#77C4A3", "경의중앙"], ["서울", "회현", "#00A5DE", "4호선"], ["서울대벤처타운", "서원", "#6789CA", "신림선"], ["서울숲", "압구정로데오", "#F5A200", "수인분당"], ["서울숲", "왕십리", "#F5A200", "수인분당"], ["서원", "신림", "#6789CA", "신림선"], ["석계", "신이문", "#0052A4", "1호선"], ["석계", "태릉입구", "#CD7C2F", "6호선"], ["석촌", "석촌고분", "#C8A96E", "9호선"], ["석촌", "송파", "#E6186C", "8호선"], ["석촌", "송파나루", "#C8A96E", "9호선"], ["석촌", "잠실", "#E6186C", "8호선"], ["선릉", "선정릉", "#F5A200", "수인분당"], ["선릉", "역삼", "#00A84D", "2호선"], ["선릉", "한티", "#F5A200", "수인분당"], ["선유도", "신목동", "#C8A96E", "9호선"], ["선정릉", "언주", "#C8A96E", "9호선"], ["성수", "용답", "#00A84D", "2호선"], ["성신여대입구", "정릉", "#B0CE18", "우이신설"], ["성신여대입구", "한성대입구", "#00A5DE", "4호선"], ["소사", "역곡", "#0052A4", "1호선"], ["송파나루", "한성백제", "#C8A96E", "9호선"], ["수색", "한국항공대", "#77C4A3", "경의중앙"], ["수서", "일원", "#EF7C1C", "3호선"], ["수유", "쌍문", "#00A5DE", "4호선"], ["수진", "신흥", "#E6186C", "8호선"], ["시청", "을지로입구", "#00A84D", "2호선"], ["시청", "종각", "#0052A4", "1호선"], ["시청", "충정로", "#00A84D", "2호선"], ["신금호", "청구", "#996CAC", "5호선"], ["신금호", "행당", "#996CAC", "5호선"], ["신길", "여의도", "#996CAC", "5호선"], ["신길", "영등포", "#0052A4", "1호선"], ["신길", "영등포시장", "#996CAC", "5호선"], ["신논현", "언주", "#C8A96E", "9호선"], ["신답", "용답", "#00A84D", "2호선"], ["신답", "용두", "#00A84D", "2호선"], ["신당", "청구", "#CD7C2F", "6호선"], ["신대방", "신림", "#00A84D", "2호선"], ["신대방삼거리", "장승배기", "#747F00", "7호선"], ["신도림", "영등포", "#0052A4", "1호선"], ["신목동", "염창", "#C8A96E", "9호선"], ["신사", "압구정", "#EF7C1C", "3호선"], ["신사", "잠원", "#EF7C1C", "3호선"], ["신설동", "용두", "#00A84D", "2호선"], ["신설동", "제기동", "#0052A4", "1호선"], ["신용산", "이촌", "#00A5DE", "4호선"], ["신이문", "외대앞", "#0052A4", "1호선"], ["신정네거리", "양천구청", "#00A84D", "2호선"], ["신촌", "이대", "#00A84D", "2호선"], ["신촌", "홍대입구", "#00A84D", "2호선"], ["쌍문", "창동", "#00A5DE", "4호선"], ["아현", "이대", "#00A84D", "2호선"], ["아현", "충정로", "#00A84D", "2호선"], ["안국", "종로3가", "#EF7C1C", "3호선"], ["암사", "암사역사공원", "#E6186C", "8호선"], ["암사", "천호", "#E6186C", "8호선"], ["암사역사공원", "장자호수공원", "#E6186C", "8호선"], ["압구정", "옥수", "#EF7C1C", "3호선"], ["애오개", "충정로", "#996CAC", "5호선"], ["약수", "청구", "#CD7C2F", "6호선"], ["양재", "양재시민의숲", "#D4003B", "신분당"], ["양재시민의숲", "청계산입구", "#D4003B", "신분당"], ["양평", "영등포구청", "#996CAC", "5호선"], ["양평", "오목교", "#996CAC", "5호선"], ["여의나루", "여의도", "#996CAC", "5호선"], ["역곡", "온수", "#0052A4", "1호선"], ["역촌", "응암", "#CD7C2F", "6호선"], ["영등포구청", "영등포시장", "#996CAC", "5호선"], ["오류동", "온수", "#0052A4", "1호선"], ["옥수", "응봉", "#77C4A3", "경의중앙"], ["옥수", "한남", "#77C4A3", "경의중앙"], ["온수", "천왕", "#747F00", "7호선"], ["올림픽공원", "한성백제", "#C8A96E", "9호선"], ["왕십리", "응봉", "#77C4A3", "경의중앙"], ["왕십리", "청량리", "#77C4A3", "경의중앙"], ["왕십리", "한양대", "#00A84D", "2호선"], ["왕십리", "행당", "#996CAC", "5호선"], ["외대앞", "회기", "#0052A4", "1호선"], ["용마산", "중곡", "#747F00", "7호선"], ["용산", "이촌", "#77C4A3", "경의중앙"], ["용산", "효창공원앞", "#77C4A3", "경의중앙"], ["우장산", "화곡", "#996CAC", "5호선"], ["원당", "원흥", "#EF7C1C", "3호선"], ["원당", "화정", "#EF7C1C", "3호선"], ["을지로3가", "을지로4가", "#00A84D", "2호선"], ["을지로3가", "을지로입구", "#00A84D", "2호선"], ["을지로3가", "종로3가", "#EF7C1C", "3호선"], ["을지로3가", "충무로", "#EF7C1C", "3호선"], ["을지로4가", "종로3가", "#996CAC", "5호선"], ["이태원", "한강진", "#CD7C2F", "6호선"], ["자양", "청담", "#747F00", "7호선"], ["잠실", "잠실나루", "#00A84D", "2호선"], ["잠실", "잠실새내", "#00A84D", "2호선"], ["잠실새내", "종합운동장", "#00A84D", "2호선"], ["제기동", "청량리", "#0052A4", "1호선"], ["종각", "종로3가", "#0052A4", "1호선"], ["종로3가", "종로5가", "#0052A4", "1호선"], ["중계", "하계", "#747F00", "7호선"], ["중랑", "회기", "#77C4A3", "경의중앙"], ["청량리", "회기", "#77C4A3", "경의중앙"], ["태릉입구", "화랑대", "#CD7C2F", "6호선"], ["한성대입구", "혜화", "#00A5DE", "4호선"], ["합정", "홍대입구", "#00A84D", "2호선"]];
+
+// ============================================================================
+// 1. TUNABLE CONFIG & CONSTANTS
+// ============================================================================
+const WORLD = { ox: 1460, oy: 1180 };   // 2D 지도 좌표 -> 3D 월드 오프셋 (x-1460, z=y-1180)
+const TRACK_Y = 2.8;                    // 선로 상판 높이 (고가 선로)
+const RIVER_HALF = 22;                  // 한강 반폭 (월드 단위, 강폭 44)
+const SPEED_SCALE = 0.165;              // 표시 km/h(255 등) -> 실제 월드 이동 단위/s (255 -> ~42)
+const LOCO_REAR = 5.7;                  // 기관차 중심에서 뒷범퍼까지
+const CAR_HALF = 4.35;                  // 객차 반길이 (객차 길이 8.7)
+const CAR_GAP = 1.1;                    // 차량 사이 간격
+const TRAIL_MAX = 140;                  // 편성 추적 궤적 최대 길이(단위)
+const MAP_BOUNDS = { minX: 150, maxX: 2660, minY: 130, maxY: 2170 };
+
+// 기존 2D 게임(projects/train-game/game.js)의 TRAINS 수치를 그대로 사용한다.
+const TRAINS = {
+  ktx: {
+    id: 'ktx', name: 'KTX', tagline: '코레일 블루 · 실버',
+    maxForwardSpeed: 255, maxReverseSpeed: 165, accel: 520,
+    boostMultiplier: 1.55, boostRegenPerSec: 18,
+    fuelMax: 115, fuelDrainPerUnit: 0.012, fuelBoostDrainMultiplier: 1.85,
+    colors: { loco: '#0052a4', silver: '#e2e8f0', stripe: '#38bdf8', glow: '#38bdf8', window: '#0b1d38' }
+  },
+  srt: {
+    id: 'srt', name: 'SRT', tagline: 'SR 건설교통 · 버건디',
+    maxForwardSpeed: 240, maxReverseSpeed: 170, accel: 650,
+    boostMultiplier: 1.6, boostRegenPerSec: 23,
+    fuelMax: 100, fuelDrainPerUnit: 0.0096, fuelBoostDrainMultiplier: 1.65,
+    colors: { loco: '#7c1f57', silver: '#f5e9f0', stripe: '#e879f9', glow: '#e879f9', window: '#2b0a20' }
+  }
+};
+
+const CONFIG = {
+  playerBrakeAccel: 640, playerCoastDrag: 150,
+  boostMax: 100, boostDrainPerSec: 42,
+  fuelRefillAtJunction: 32, fuelEmptyMaxSpeed: 90,
+  targetCars: 5,
+  pickupRadius: 20,
+  chaserBaseSpeed: 155, chaserSpeedRampPerMin: 35, secondChaserSpawnSec: 25,
+  collisionRadius: 24, nearMissRadius: 60, nearMissCooldownSec: 2.0,
+  storageTrainKey: 'train_game_3d_model', storageBestKey: 'train_game_3d_best'
+};
+
+const State = { MENU: 'menu', PLAYING: 'playing', OVER: 'over' };
+
+// ============================================================================
+// 2. UTILITIES
+// ============================================================================
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function lerpAngle(a, b, t) {
+  let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+  return a + d * t;
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// 점(px,py)에서 선분(ax,ay)-(bx,by)까지 거리의 제곱
+function segDistSq(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const L2 = dx * dx + dy * dy;
+  let t = L2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const qx = ax + dx * t - px, qy = ay + dy * t - py;
+  return qx * qx + qy * qy;
+}
+// 지도 좌표(px,py)에서 한강 중심선까지 거리
+function distToRiverMap(px, py) {
+  let m = Infinity;
+  for (let i = 0; i < HAN_RIVER.length - 1; i++) {
+    const q = segDistSq(px, py, HAN_RIVER[i][0], HAN_RIVER[i][1], HAN_RIVER[i + 1][0], HAN_RIVER[i + 1][1]);
+    if (q < m) m = q;
+  }
+  return Math.sqrt(m);
+}
+function formatTime(sec) {
+  const s = Math.max(0, sec);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(Math.floor(s % 60)).padStart(2, '0');
+  return mm + ':' + ss;
+}
+function safeStorageGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function safeStorageSet(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* 무시 */ } }
+
+// ============================================================================
+// 3. METRO GRAPH & PATHFINDING  (2D game.js 의 buildMetroGraph 이식)
+// ============================================================================
+function buildMetroGraph() {
+  const names = Object.keys(STATIONS);
+  const nodes = names.map((name, idx) => {
+    const mx = STATIONS[name][0], my = STATIONS[name][1];
+    return {
+      id: idx, label: name, mx, my,
+      x: mx - WORLD.ox, z: my - WORLD.oy,   // 3D 월드 좌표
+      neighbors: [], switchIndex: 0, isJunction: false
+    };
+  });
+  const idByName = new Map(nodes.map((n) => [n.label, n.id]));
+  const edges = [];
+  const seenPairs = new Set();
+
+  for (const [uName, vName, color, lineName] of RAIL_EDGES) {
+    const a = idByName.get(uName);
+    const b = idByName.get(vName);
+    if (a === undefined || b === undefined || a === b) continue;
+    const lname = lineName || '철도';
+    edges.push([a, b, color, lname]);
+    const pairKey = a < b ? a + '-' + b : b + '-' + a;
+    if (!seenPairs.has(pairKey)) {
+      seenPairs.add(pairKey);
+      const na = nodes[a], nb = nodes[b];
+      const len = Math.hypot(nb.x - na.x, nb.z - na.z);
+      na.neighbors.push({ to: b, len, color, lineName: lname });
+      nb.neighbors.push({ to: a, len, color, lineName: lname });
+    }
+  }
+  for (const n of nodes) {
+    n.neighbors.sort((e1, e2) => {
+      const p1 = nodes[e1.to], p2 = nodes[e2.to];
+      return Math.atan2(p1.my - n.my, p1.mx - n.mx) - Math.atan2(p2.my - n.my, p2.mx - n.mx);
+    });
+    n.isJunction = n.neighbors.length >= 3;
+  }
+  return { nodes, idByName, edges };
+}
+
+function edgeLength(graph, fromId, toId) {
+  const n = graph.nodes[fromId];
+  const hit = n.neighbors.find((e) => e.to === toId);
+  return hit ? hit.len : 1;
+}
+
+// 추격 열차용 BFS 홉 거리장 (목표 역에서 모든 역까지 최소 환승/정거장 수)
+function bfsDistField(graph, targetId) {
+  const dist = new Int32Array(graph.nodes.length).fill(-1);
+  const q = [targetId];
+  dist[targetId] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const u = q[h];
+    for (const e of graph.nodes[u].neighbors) {
+      if (dist[e.to] === -1) { dist[e.to] = dist[u] + 1; q.push(e.to); }
+    }
+  }
+  return dist;
+}
+
+// ============================================================================
+// 4. THREE.JS CORE (renderer / sky / lights)
+// ============================================================================
+let renderer, scene, camera, sun, hemi, skyDome;
+let W = window.innerWidth, H = window.innerHeight;
+let staticGraph = null;
+let game = null;
+let waterUniforms = null;
+let markerGroup = null;
+let consistGroup = null;
+const vehicleMeshes = [];
+const sparkles = [];
+const worldGroup = new THREE.Group();
+
+const SUN_OFFSET = new THREE.Vector3(170, 260, 110);
+const SUN_DIR = SUN_OFFSET.clone().normalize();
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+function initRenderer() {
+  const canvas = document.getElementById('scene');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.6 : 2));
+  renderer.setSize(W, H);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xf0d2ae, 320, 1650);
+  camera = new THREE.PerspectiveCamera(56, W / H, 0.5, 8000);
+  camera.position.set(-200, 170, 420);
+  camera.lookAt(0, 0, 0);
+  scene.add(worldGroup);
+}
+
+function initSkyAndLights() {
+  // 하늘 돔 (그라데이션 + 태양 글로우)
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: {
+      uTop: { value: new THREE.Color('#2f6cb8') },
+      uMid: { value: new THREE.Color('#86b6e6') },
+      uHorizon: { value: new THREE.Color('#ffd9ac') },
+      uBottom: { value: new THREE.Color('#e3bf97') },
+      uSunDir: { value: SUN_DIR.clone() },
+      uSunColor: { value: new THREE.Color('#ffe4b8') }
+    },
+    vertexShader: `
+      varying vec3 vPos;
+      void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 vPos;
+      uniform vec3 uTop, uMid, uHorizon, uBottom, uSunDir, uSunColor;
+      void main() {
+        vec3 d = normalize(vPos);
+        float h = d.y;
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.20, h));
+        col = mix(col, uTop, smoothstep(0.12, 0.65, h));
+        col = mix(uBottom, col, smoothstep(-0.30, 0.0, h));
+        float s = max(dot(d, normalize(uSunDir)), 0.0);
+        col += uSunColor * (pow(s, 900.0) * 2.4 + pow(s, 28.0) * 0.38 + pow(s, 5.0) * 0.10);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  skyDome = new THREE.Mesh(new THREE.SphereGeometry(3800, 32, 18), skyMat);
+  scene.add(skyDome);
+
+  hemi = new THREE.HemisphereLight(0xd9ecff, 0x99846a, 0.78);
+  scene.add(hemi);
+
+  sun = new THREE.DirectionalLight(0xfff0d2, 2.2);
+  sun.position.copy(SUN_OFFSET);
+  sun.castShadow = true;
+  const ms = IS_MOBILE ? 1024 : 2048;
+  sun.shadow.mapSize.set(ms, ms);
+  const sc = sun.shadow.camera;
+  sc.left = -400; sc.right = 400; sc.top = 400; sc.bottom = -400; sc.near = 20; sc.far = 900;
+  sc.updateProjectionMatrix();
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.9;
+  scene.add(sun);
+  scene.add(sun.target);
+}
+
+// ============================================================================
+// 5. STATIC WORLD  (지형 · 한강 · 선로/교량 · 역 승강장 · 로우폴리 빌딩 · 랜드마크)
+// ============================================================================
+
+// --- 5-1. 지형 --------------------------------------------------------------
+function buildTerrain() {
+  // 바깥 지면 (녹지)
+  const groundGeo = new THREE.PlaneGeometry(4200, 4200);
+  groundGeo.rotateX(-Math.PI / 2);
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: 0x8fa07c }));
+  ground.position.y = 0;
+  ground.receiveShadow = true;
+  worldGroup.add(ground);
+
+  // 서울특별시 경계 폴리곤 (약간 밝은 도시 지면)
+  const poly = KOREA_PROVINCES[0].polys[0];
+  const shape = new THREE.Shape();
+  poly.forEach(([x, y], i) => {
+    const X = x - WORLD.ox, Z = y - WORLD.oy;
+    if (i === 0) shape.moveTo(X, Z); else shape.lineTo(X, Z);
+  });
+  const cityGeo = new THREE.ShapeGeometry(shape);
+  cityGeo.rotateX(Math.PI / 2);
+  const city = new THREE.Mesh(cityGeo, new THREE.MeshLambertMaterial({ color: 0xbcbfa9, side: THREE.DoubleSide }));
+  city.position.y = 0.12;
+  city.receiveShadow = true;
+  worldGroup.add(city);
+
+  // 경계선 (옅은 흰 선)
+  const pts = poly.map(([x, y]) => new THREE.Vector3(x - WORLD.ox, 0.35, y - WORLD.oy));
+  pts.push(pts[0].clone());
+  const outline = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 }));
+  worldGroup.add(outline);
+}
+
+// --- 5-2. 한강 (반짝이는 수면 리본) -----------------------------------------
+// 지도 좌표 폴리라인을 따라 일정한 폭의 3D 리본 메시를 만든다.
+function makeRibbon(mapPoints, halfWidth, y, material) {
+  const pts = mapPoints.map(([x, z]) => new THREE.Vector3(x - WORLD.ox, y, z - WORLD.oy));
+  const first = pts[0].clone(), second = pts[1].clone();
+  const last = pts[pts.length - 1].clone(), prev = pts[pts.length - 2].clone();
+  const extA = first.clone().add(first.clone().sub(second).normalize().multiplyScalar(220));
+  const extB = last.clone().add(last.clone().sub(prev).normalize().multiplyScalar(220));
+  const all = [extA, ...pts, extB];
+  const pos = [], uv = [], idx = [];
+  let dist = 0;
+  for (let i = 0; i < all.length; i++) {
+    const p = all[i];
+    const a = all[Math.max(0, i - 1)], b = all[Math.min(all.length - 1, i + 1)];
+    const tx = b.x - a.x, tz = b.z - a.z;
+    const L = Math.hypot(tx, tz) || 1;
+    const nx = -tz / L, nz = tx / L;
+    if (i > 0) dist += Math.hypot(p.x - all[i - 1].x, p.z - all[i - 1].z);
+    pos.push(p.x + nx * halfWidth, y, p.z + nz * halfWidth);
+    pos.push(p.x - nx * halfWidth, y, p.z - nz * halfWidth);
+    uv.push(dist / 60, 0, dist / 60, 1);
+    if (i < all.length - 1) {
+      const o = i * 2;
+      idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, material);
+}
+
+function buildRiver() {
+  // 강변 공원 띠 -> 둑 -> 물 순으로 겹쳐 놓는다.
+  const park = makeRibbon(HAN_RIVER, RIVER_HALF + 26, 0.16, new THREE.MeshLambertMaterial({ color: 0x8fb173, side: THREE.DoubleSide }));
+  worldGroup.add(park);
+  const bank = makeRibbon(HAN_RIVER, RIVER_HALF + 11, 0.22, new THREE.MeshLambertMaterial({ color: 0x7e9169, side: THREE.DoubleSide }));
+  bank.receiveShadow = true;
+  worldGroup.add(bank);
+
+  waterUniforms = {
+    uTime: { value: 0 },
+    uDeep: { value: new THREE.Color('#1d5f96') },
+    uShallow: { value: new THREE.Color('#5cb9df') },
+    uGlint: { value: new THREE.Color('#fff3cf') }
+  };
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: waterUniforms, side: THREE.DoubleSide,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uDeep, uShallow, uGlint; varying vec2 vUv;
+      void main() {
+        float x = vUv.x, y = vUv.y, t = uTime;
+        // 흐름을 따라 천천히 움직이는 물결 (x = 하천 방향, y = 폭 방향)
+        float flow = x * 2.2 - t * 0.9;
+        float w1 = sin(flow + sin(y * 7.0 + x * 1.1) * 1.7);
+        float w2 = sin(x * 6.0 + t * 0.7 + y * 14.0);
+        float ripple = w1 * 0.55 + w2 * 0.45;
+        float center = 1.0 - abs(y - 0.5) * 2.0;           // 1 = 강 중앙, 0 = 둑
+        vec3 col = mix(uShallow, uDeep, clamp(center * 0.82 + ripple * 0.08, 0.0, 1.0));
+        // 하천 방향으로 길게 번쩍이는 물빛 (흐름을 가로지르는 줄무늬)
+        float streak = sin(y * 30.0 + sin(flow * 1.3) * 2.4 - t * 1.1);
+        float spark = pow(max(0.0, streak), 14.0);
+        float glint = pow(max(0.0, sin(x * 9.0 - t * 1.8 + y * 5.0)), 26.0);
+        col += uGlint * (spark * 0.24 + glint * 0.15);
+        col += vec3(1.0, 0.72, 0.45) * smoothstep(0.45, 1.0, center) * (0.09 + 0.05 * w1);
+        gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const water = makeRibbon(HAN_RIVER, RIVER_HALF, 0.44, waterMat);
+  water.renderOrder = 1;
+  worldGroup.add(water);
+}
+
+// --- 5-3. 3D 선로 · 교각 · 교량 ----------------------------------------------
+function buildTracks() {
+  const g = staticGraph;
+  const edges = g.edges;
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+
+  // 노선 색 3D 선로 빔 (427구간)
+  const trackGeo = new THREE.BoxGeometry(1, 1, 1);
+  const trackMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const trackInst = new THREE.InstancedMesh(trackGeo, trackMat, edges.length);
+  for (let i = 0; i < edges.length; i++) {
+    const a = g.nodes[edges[i][0]], b = g.nodes[edges[i][1]];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    dummy.position.set((a.x + b.x) / 2, TRACK_Y, (a.z + b.z) / 2);
+    dummy.rotation.set(0, Math.atan2(dx, dz), 0);
+    dummy.scale.set(3.2, 0.72, len + 1.2);
+    dummy.updateMatrix();
+    trackInst.setMatrixAt(i, dummy.matrix);
+    col.set(edges[i][2] || '#4d6178');
+    trackInst.setColorAt(i, col);
+  }
+  trackInst.receiveShadow = true;
+  trackInst.instanceMatrix.needsUpdate = true;
+  if (trackInst.instanceColor) trackInst.instanceColor.needsUpdate = true;
+  worldGroup.add(trackInst);
+
+  // 교각 위치 + 한강 횡단(교량) 구간 계산
+  const piers = [];
+  const bridges = [];
+  const pylons = [];
+  for (let i = 0; i < edges.length; i++) {
+    const a = g.nodes[edges[i][0]], b = g.nodes[edges[i][1]];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.hypot(dx, dz);
+    let tFirst = -1, tLast = -1;
+    const N = Math.max(8, Math.ceil(len / 8));
+    for (let k = 0; k <= N; k++) {
+      const t = k / N;
+      const px = a.mx + (b.mx - a.mx) * t, py = a.my + (b.my - a.my) * t;
+      if (distToRiverMap(px, py) < RIVER_HALF + 5) { if (tFirst < 0) tFirst = t; tLast = t; }
+    }
+    if (tFirst >= 0 && tLast > tFirst) {
+      bridges.push({ a, b, dx, dz, len, tFirst, tLast });
+      for (const tt of [tFirst, tLast]) {
+        const t2 = clamp(tt, 0.04, 0.96);
+        pylons.push({ x: a.x + dx * t2, z: a.z + dz * t2 });
+      }
+    }
+    const nPiers = Math.max(1, Math.round(len / 28));
+    for (let j = 0; j < nPiers; j++) {
+      const t = (j + 0.5) / nPiers;
+      if (tFirst >= 0 && t >= tFirst && t <= tLast) continue;   // 강 위 구간은 교량 파일런이 받친다
+      piers.push({ x: a.x + dx * t, z: a.z + dz * t });
+    }
+  }
+
+  // 교각
+  const pierGeo = new THREE.BoxGeometry(1.6, TRACK_Y, 1.6);
+  pierGeo.translate(0, TRACK_Y / 2, 0);
+  const pierInst = new THREE.InstancedMesh(pierGeo, new THREE.MeshLambertMaterial({ color: 0xb6af9f }), piers.length);
+  for (let i = 0; i < piers.length; i++) {
+    dummy.position.set(piers[i].x, 0, piers[i].z);
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    pierInst.setMatrixAt(i, dummy.matrix);
+  }
+  pierInst.receiveShadow = true;
+  pierInst.instanceMatrix.needsUpdate = true;
+  worldGroup.add(pierInst);
+
+  // 교량 상판 (한강 위 구간)
+  const deckMat = new THREE.MeshLambertMaterial({ color: 0xd9d3c5 });
+  for (const br of bridges) {
+    const midT = (br.tFirst + br.tLast) / 2;
+    const span = br.len * (br.tLast - br.tFirst);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.9, span + 6), deckMat);
+    deck.position.set(br.a.x + br.dx * midT, TRACK_Y - 0.75, br.a.z + br.dz * midT);
+    deck.rotation.y = Math.atan2(br.dx, br.dz);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    worldGroup.add(deck);
+  }
+
+  // 교량 파일런 (강 양쪽 둑) + 상단 램프
+  const pylonGeo = new THREE.BoxGeometry(2.0, 20, 2.0);
+  pylonGeo.translate(0, 10, 0);
+  const pylonInst = new THREE.InstancedMesh(pylonGeo, new THREE.MeshStandardMaterial({ color: 0xe9e5db, roughness: 0.6 }), pylons.length);
+  const lampGeo = new THREE.BoxGeometry(2.8, 0.9, 2.8);
+  lampGeo.translate(0, 20.4, 0);
+  const lampInst = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xfff1b8 }), pylons.length);
+  for (let i = 0; i < pylons.length; i++) {
+    dummy.position.set(pylons[i].x, 0, pylons[i].z);
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    pylonInst.setMatrixAt(i, dummy.matrix);
+    lampInst.setMatrixAt(i, dummy.matrix);
+  }
+  pylonInst.castShadow = true;
+  pylonInst.instanceMatrix.needsUpdate = true;
+  lampInst.instanceMatrix.needsUpdate = true;
+  worldGroup.add(pylonInst, lampInst);
+}
+
+// --- 5-4. 역 승강장 · 표지등 · 환승역 황금 링 --------------------------------
+function buildStations() {
+  const g = staticGraph;
+  const N = g.nodes.length;
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  const white = new THREE.Color(0xffffff);
+
+  const platGeo = new THREE.BoxGeometry(4.4, 0.7, 11);
+  const platInst = new THREE.InstancedMesh(platGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
+  const signGeo = new THREE.BoxGeometry(0.5, 6.5, 0.5);
+  signGeo.translate(0, 3.25, 0);
+  const signInst = new THREE.InstancedMesh(signGeo, new THREE.MeshLambertMaterial({ color: 0xe6ecf5 }), N);
+  const lampGeo = new THREE.BoxGeometry(1.7, 1.7, 1.7);
+  lampGeo.translate(0, 7.0, 0);
+  const lampInst = new THREE.InstancedMesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+
+  for (let i = 0; i < N; i++) {
+    const n = g.nodes[i];
+    const nb = g.nodes[n.neighbors[0].to];
+    const h = Math.atan2(nb.x - n.x, nb.z - n.z);
+    const rx = Math.cos(h), rz = -Math.sin(h);   // 진행 방향 기준 오른쪽
+    // 승강장 (선로 오른쪽 옆)
+    dummy.position.set(n.x + rx * 4.9, TRACK_Y - 0.12, n.z + rz * 4.9);
+    dummy.rotation.set(0, h, 0);
+    dummy.scale.set(1, 1, n.isJunction ? 1.18 : 0.86);
+    dummy.updateMatrix();
+    platInst.setMatrixAt(i, dummy.matrix);
+    col.set(n.neighbors[0].color || '#64748b').lerp(white, 0.42);
+    platInst.setColorAt(i, col);
+    // 역 표지판 기둥 + 표지등
+    dummy.position.set(n.x + rx * 8.1, TRACK_Y + 0.1, n.z + rz * 8.1);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    signInst.setMatrixAt(i, dummy.matrix);
+    lampInst.setMatrixAt(i, dummy.matrix);
+    col.set(n.isJunction ? 0xffd34d : 0xe0f2fe);
+    lampInst.setColorAt(i, col);
+  }
+  platInst.receiveShadow = true;
+  platInst.instanceMatrix.needsUpdate = true;
+  platInst.instanceColor.needsUpdate = true;
+  signInst.instanceMatrix.needsUpdate = true;
+  lampInst.instanceMatrix.needsUpdate = true;
+  lampInst.instanceColor.needsUpdate = true;
+  worldGroup.add(platInst, signInst, lampInst);
+
+  // 환승역(분기점) 황금 링
+  const jNodes = g.nodes.filter((n) => n.isJunction);
+  const ringGeo = new THREE.TorusGeometry(4.1, 0.42, 6, 22);
+  ringGeo.rotateX(Math.PI / 2);
+  const ringInst = new THREE.InstancedMesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.95 }), jNodes.length);
+  for (let i = 0; i < jNodes.length; i++) {
+    dummy.position.set(jNodes[i].x, TRACK_Y + 0.65, jNodes[i].z);
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    ringInst.setMatrixAt(i, dummy.matrix);
+  }
+  ringInst.instanceMatrix.needsUpdate = true;
+  worldGroup.add(ringInst);
+}
+
+// --- 5-5. 로우폴리 빌딩 스카이라인 + 공원 나무 -------------------------------
+function buildBuildings() {
+  const rnd = mulberry32(20261226);
+  const poly = KOREA_PROVINCES[0].polys[0];
+  const nodeList = staticGraph.nodes;
+  const edgeSegs = [];
+  for (const e of staticGraph.edges) {
+    const A = nodeList[e[0]], B = nodeList[e[1]];
+    edgeSegs.push([A.mx, A.my, B.mx, B.my]);
+  }
+  const insidePoly = (x, y) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)) c = !c;
+    }
+    return c;
+  };
+  const distTrack = (x, y) => {
+    let m = Infinity;
+    for (let i = 0; i < edgeSegs.length; i++) {
+      const s = edgeSegs[i];
+      const q = segDistSq(x, y, s[0], s[1], s[2], s[3]);
+      if (q < m) m = q;
+    }
+    return Math.sqrt(m);
+  };
+  // 랜드마크·공원 부지 (건물 제외 구역) [x, y, 반경] (지도 좌표)
+  const noBuild = [
+    [1038, 1366, 36],   // 국회의사당 광장
+    [1490, 1258, 56],   // 남산
+    [1144.6, 1462, 20], // 63빌딩
+    [2145, 1573, 22]    // 롯데월드타워
+  ];
+  // 고층 밀집 지구 (중심, 퍼짐, 가중치)
+  const clusters = [
+    { x: 1500, y: 1100, s: 190, w: 1.0 },   // 도심(종로·을지로)
+    { x: 1420, y: 1180, s: 150, w: 0.9 },   // 서울역·시청
+    { x: 1717, y: 1640, s: 200, w: 1.15 },  // 강남
+    { x: 1130, y: 1450, s: 170, w: 1.0 },   // 여의도
+    { x: 2130, y: 1530, s: 170, w: 0.95 },  // 잠실
+    { x: 1240, y: 1280, s: 140, w: 0.8 },   // 마포·공덕
+    { x: 1900, y: 1300, s: 130, w: 0.75 },  // 성수·건대
+    { x: 1080, y: 1350, s: 110, w: 0.7 }    // 영등포
+  ];
+  const glassPalette = ['#7e9bb8', '#8fb0cc', '#a3c0da', '#6f8fa9', '#9cb8cf'];
+  const warmPalette = ['#c9bca2', '#d6cbb4', '#b9ad96', '#c2b6a4', '#a8b3a9', '#b7c2c9', '#d8d3c6', '#9fb0bd', '#cfc5b0', '#b3a68d'];
+
+  const placed = [];
+  let attempts = 0;
+  while (placed.length < 1500 && attempts < 26000) {
+    attempts++;
+    const x = MAP_BOUNDS.minX + rnd() * (MAP_BOUNDS.maxX - MAP_BOUNDS.minX);
+    const y = MAP_BOUNDS.minY + rnd() * (MAP_BOUNDS.maxY - MAP_BOUNDS.minY);
+    if (!insidePoly(x, y)) continue;
+    if (distToRiverMap(x, y) < RIVER_HALF + 16) continue;
+    let ok = true;
+    for (const z of noBuild) {
+      const dx = x - z[0], dy = y - z[1];
+      if (dx * dx + dy * dy < (z[2] + 16) * (z[2] + 16)) { ok = false; break; }
+    }
+    if (!ok) continue;
+    // 선로 옆은 건물을 비워 3D 주행 시야(선로 회랑)를 확보한다
+    const dTrack = distTrack(x, y);
+    if (dTrack < 18) continue;
+
+    let cluster = 0;
+    for (const k of clusters) {
+      const d2 = (x - k.x) * (x - k.x) + (y - k.y) * (y - k.y);
+      const v = k.w * Math.exp(-d2 / (2 * k.s * k.s));
+      if (v > cluster) cluster = v;
+    }
+    const airport = Math.hypot(x - 360, y - 1156) < 140;
+    let h = 5.5 + rnd() * rnd() * 14 + cluster * (16 + rnd() * rnd() * 88);
+    // 선로에 가까울수록 낮게 → 기차 3인칭 시야가 건물에 가리지 않는다
+    const corridor = clamp((dTrack - 18) / 42, 0, 1);
+    h = Math.min(h, 10 + corridor * corridor * 120);
+    if (airport) h = Math.min(h, 11);
+    h = clamp(h, 5, 112);
+    const w = 8 + rnd() * 9, d = 8 + rnd() * 9;
+    const pal = h > 52 ? glassPalette : warmPalette;
+    placed.push({ x, y, w, d, h, rot: rnd() < 0.65 ? 0 : rnd() * Math.PI, color: pal[Math.floor(rnd() * pal.length)] });
+  }
+
+  const bGeo = new THREE.BoxGeometry(1, 1, 1);
+  bGeo.translate(0, 0.5, 0);
+  const bInst = new THREE.InstancedMesh(bGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), placed.length);
+  const dummy = new THREE.Object3D();
+  const col = new THREE.Color();
+  for (let i = 0; i < placed.length; i++) {
+    const b = placed[i];
+    dummy.position.set(b.x - WORLD.ox, 0.1, b.y - WORLD.oy);
+    dummy.rotation.set(0, b.rot, 0);
+    dummy.scale.set(b.w, b.h, b.d);
+    dummy.updateMatrix();
+    bInst.setMatrixAt(i, dummy.matrix);
+    bInst.setColorAt(i, col.set(b.color));
+  }
+  bInst.castShadow = true;
+  bInst.receiveShadow = true;
+  bInst.instanceMatrix.needsUpdate = true;
+  bInst.instanceColor.needsUpdate = true;
+  worldGroup.add(bInst);
+
+  // 공원 나무 (로우폴리 원뿔)
+  const treeColors = ['#4f7d3f', '#5f9248', '#3f6b37', '#6a9a4f'];
+  const trees = [];
+  attempts = 0;
+  while (trees.length < 260 && attempts < 8000) {
+    attempts++;
+    const x = MAP_BOUNDS.minX + rnd() * (MAP_BOUNDS.maxX - MAP_BOUNDS.minX);
+    const y = MAP_BOUNDS.minY + rnd() * (MAP_BOUNDS.maxY - MAP_BOUNDS.minY);
+    if (!insidePoly(x, y)) continue;
+    if (distToRiverMap(x, y) < RIVER_HALF + 14) continue;
+    if (distTrack(x, y) < 9) continue;
+    let ok = true;
+    for (const b of placed) {
+      const dx = x - b.x, dy = y - b.y;
+      if (dx * dx + dy * dy < 14 * 14) { ok = false; break; }
+    }
+    if (!ok) continue;
+    trees.push({ x, y, s: 0.75 + rnd() * 0.9, c: treeColors[Math.floor(rnd() * treeColors.length)] });
+  }
+  const tGeo = new THREE.ConeGeometry(2.6, 8.5, 6);
+  tGeo.translate(0, 4.25, 0);
+  const tInst = new THREE.InstancedMesh(tGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), trees.length);
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    dummy.position.set(t.x - WORLD.ox, 0.1, t.y - WORLD.oy);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(t.s, t.s, t.s);
+    dummy.updateMatrix();
+    tInst.setMatrixAt(i, dummy.matrix);
+    tInst.setColorAt(i, col.set(t.c));
+  }
+  tInst.castShadow = true;
+  tInst.instanceMatrix.needsUpdate = true;
+  tInst.instanceColor.needsUpdate = true;
+  worldGroup.add(tInst);
+}
+
+// --- 5-6. 랜드마크: 여의도 국회의사당 · 남산서울타워 · 63빌딩 · 롯데월드타워 ---
+function buildLandmarks() {
+  const stone = new THREE.MeshStandardMaterial({ color: 0xe6e1d5, roughness: 0.85 });
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0xc8c2b2, roughness: 0.9 });
+  const colMat = new THREE.MeshStandardMaterial({ color: 0xf3efe3, roughness: 0.7 });
+  const teal = new THREE.MeshStandardMaterial({ color: 0x1d8f90, roughness: 0.38, metalness: 0.25, emissive: 0x0a3a3a, emissiveIntensity: 0.5 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe9b83e, roughness: 0.35, metalness: 0.7, emissive: 0x5c3d00, emissiveIntensity: 0.4 });
+  const goldGlass = new THREE.MeshStandardMaterial({ color: 0xdba545, roughness: 0.22, metalness: 0.78, emissive: 0x6a4a00, emissiveIntensity: 0.38 });
+  const glassTall = new THREE.MeshStandardMaterial({ color: 0xcfe4f2, roughness: 0.2, metalness: 0.55, emissive: 0x3a6a8c, emissiveIntensity: 0.3 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.6 });
+  const darkGlass = new THREE.MeshStandardMaterial({ color: 0x1e2c40, roughness: 0.2, metalness: 0.5 });
+  const redMat = new THREE.MeshBasicMaterial({ color: 0xff4545 });
+
+  // ===== 여의도 국회의사당 (화강암 열주 + 청록 돔) =====
+  const asm = new THREE.Group();
+  asm.position.set(1038 - WORLD.ox, 0.2, 1366 - WORLD.oy);
+  asm.rotation.y = -0.66;   // 한강 흐름(국회의사당 앞 강변) 방향에 맞춰 정렬
+  // 잔디 광장 단상
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(58, 0.8, 34), new THREE.MeshLambertMaterial({ color: 0x9cae87 }));
+  pad.position.y = 0.4; pad.receiveShadow = true; asm.add(pad);
+  // 화강암 기단
+  const base = new THREE.Mesh(new THREE.BoxGeometry(46, 2.4, 22), stoneDark);
+  base.position.y = 2.0; base.castShadow = true; base.receiveShadow = true; asm.add(base);
+  // 본관
+  const hall = new THREE.Mesh(new THREE.BoxGeometry(38, 11, 15), stone);
+  hall.position.y = 8.7; hall.castShadow = true; hall.receiveShadow = true; asm.add(hall);
+  // 지붕
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(40, 1.6, 17), stoneDark);
+  roof.position.y = 15.0; roof.castShadow = true; asm.add(roof);
+  // 열주 (앞뒤 화강암 기둥 12개씩)
+  const colGeo = new THREE.CylinderGeometry(1.15, 1.3, 11, 12);
+  for (let i = 0; i < 12; i++) {
+    const cx = -15.4 + i * 2.8;
+    for (const cz of [-9.4, 9.4]) {
+      const c = new THREE.Mesh(colGeo, colMat);
+      c.position.set(cx, 8.7, cz);
+      c.castShadow = true;
+      asm.add(c);
+    }
+  }
+  // 청록 돔 (드럼 + 반구 + 금색 첨탑)
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(6.0, 6.6, 2.8, 24), stoneDark);
+  drum.position.y = 17.2; drum.castShadow = true; asm.add(drum);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(6.4, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), teal);
+  dome.scale.y = 0.95; dome.position.y = 18.6; dome.castShadow = true; asm.add(dome);
+  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 3.4, 8), goldMat);
+  finial.position.y = 26.2; asm.add(finial);
+  const finialBall = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 10), goldMat);
+  finialBall.position.y = 28.0; asm.add(finialBall);
+  worldGroup.add(asm);
+
+  // ===== 남산 + N서울타워 =====
+  const namsanX = 1490 - WORLD.ox, namsanZ = 1258 - WORLD.oy;
+  const mound = new THREE.Mesh(new THREE.SphereGeometry(44, 24, 12), new THREE.MeshLambertMaterial({ color: 0x5d8a52 }));
+  mound.scale.set(1, 0.42, 1);
+  mound.position.set(namsanX, 0.1, namsanZ);
+  mound.receiveShadow = true;
+  worldGroup.add(mound);
+  const tower = new THREE.Group();
+  tower.position.set(namsanX, 17.4, namsanZ);
+  const tBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.2, 13, 14), whiteMat);
+  tBase.position.y = 6.5; tBase.castShadow = true; tower.add(tBase);
+  const tDeck = new THREE.Mesh(new THREE.CylinderGeometry(7.4, 7.0, 3.4, 20), whiteMat);
+  tDeck.position.y = 14.4; tDeck.castShadow = true; tower.add(tDeck);
+  const tBand = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 1.1, 20), darkGlass);
+  tBand.position.y = 14.4; tower.add(tBand);
+  const tAnt = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1.1, 22, 8), whiteMat);
+  tAnt.position.y = 27.0; tower.add(tAnt);
+  const tTip = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 8), redMat);
+  tTip.position.y = 38.3; tower.add(tTip);
+  worldGroup.add(tower);
+
+  // ===== 여의도 63빌딩 (골드 타워) =====
+  const t63 = new THREE.Group();
+  t63.position.set(1144.6 - WORLD.ox, 0.1, 1462 - WORLD.oy);
+  const b63a = new THREE.Mesh(new THREE.BoxGeometry(15, 86, 15), goldGlass);
+  b63a.position.y = 43; b63a.castShadow = true; b63a.receiveShadow = true; t63.add(b63a);
+  const b63b = new THREE.Mesh(new THREE.BoxGeometry(10, 9, 10), goldGlass);
+  b63b.position.y = 90.5; b63b.castShadow = true; t63.add(b63b);
+  const b63c = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 9, 6), goldMat);
+  b63c.position.y = 99.5; t63.add(b63c);
+  worldGroup.add(t63);
+
+  // ===== 잠실 롯데월드타워 (유리 첨탑) =====
+  const lotte = new THREE.Group();
+  lotte.position.set(2145 - WORLD.ox, 0.1, 1573 - WORLD.oy);
+  const lt = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 9.6, 168, 4, 1), glassTall);
+  lt.rotation.y = Math.PI / 4;
+  lt.position.y = 84; lt.castShadow = true; lotte.add(lt);
+  const ltSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 1.0, 26, 6), whiteMat);
+  ltSpire.position.y = 181; lotte.add(ltSpire);
+  worldGroup.add(lotte);
+}
+
+function buildWorld() {
+  buildTerrain();
+  buildRiver();
+  buildTracks();
+  buildStations();
+  buildBuildings();
+  buildLandmarks();
+}
+
+// ============================================================================
+// 6. DYNAMIC MODELS (기관차 · 객차 · 황금 열차량 마커 · 추격 열차 · 파티클)
+// ============================================================================
+function makeGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.25, 'rgba(255,255,255,0.75)');
+  g.addColorStop(0.6, 'rgba(255,255,255,0.22)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+let GLOW_TEX = null;
+
+// 기관차 모델 (정면 = +Z). 그룹 원점 = 선로 상판 높이.
+function createLocomotiveModel(spec) {
+  const c = spec.colors;
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: c.loco, roughness: 0.42, metalness: 0.38, emissive: new THREE.Color(c.loco).multiplyScalar(0.14) });
+  const silverMat = new THREE.MeshStandardMaterial({ color: c.silver, roughness: 0.35, metalness: 0.45 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.7, metalness: 0.2 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: c.window, roughness: 0.15, metalness: 0.6, emissive: new THREE.Color(c.window), emissiveIntensity: 0.6 });
+  const glowMat = new THREE.MeshBasicMaterial({ color: c.stripe });
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6cf });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff5252 });
+
+  // 하부 섀시
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.55, 11.4), darkMat);
+  chassis.position.y = 0.85; chassis.castShadow = true; g.add(chassis);
+  // 차체
+  const body = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.5, 10.4), bodyMat);
+  body.position.y = 2.32; body.castShadow = true; g.add(body);
+  // 지붕 (실버)
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.34, 8.8), silverMat);
+  roof.position.y = 3.72; g.add(roof);
+  // 유선형 앞코 (원뿔: 정면 +Z)
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(1.32, 4.8, 20), bodyMat);
+  nose.rotation.x = Math.PI / 2;
+  nose.scale.set(1.16, 1, 0.93);
+  nose.position.set(0, 2.32, 5.2 + 2.4);
+  nose.castShadow = true;
+  g.add(nose);
+  // 옆 창띠
+  const winBand = new THREE.Mesh(new THREE.BoxGeometry(3.14, 0.62, 7.4), glassMat);
+  winBand.position.set(0, 2.92, -0.8); g.add(winBand);
+  // 앞유리
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.5, 0.3), glassMat);
+  shield.position.set(0, 3.02, 5.62); shield.rotation.x = -0.58; g.add(shield);
+  // 노선 색 스트라이프 (발광)
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.2, 10.5), glowMat);
+  stripe.position.set(0, 1.42, 0); g.add(stripe);
+  const noseStripe = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 3.4), glowMat);
+  noseStripe.rotation.x = Math.PI / 2; noseStripe.position.set(0, 1.72, 7.1); g.add(noseStripe);
+  // 전조등 2개 + 후미등 2개
+  const hlGeo = new THREE.SphereGeometry(0.3, 10, 8);
+  for (const sx of [-0.62, 0.62]) {
+    const hl = new THREE.Mesh(hlGeo, headMat); hl.position.set(sx, 1.52, 6.9); g.add(hl);
+    const tl = new THREE.Mesh(hlGeo, tailMat); tl.position.set(sx * 1.5, 1.25, -5.76); g.add(tl);
+  }
+  // 헤드라이트 글로우
+  if (!GLOW_TEX) GLOW_TEX = makeGlowTexture();
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: c.glow, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+  halo.scale.set(9, 9, 1); halo.position.set(0, 2.2, 9.6); g.add(halo);
+  // 바퀴 4개
+  const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.34, 14);
+  wheelGeo.rotateZ(Math.PI / 2);
+  for (const sx of [-1.5, 1.5]) {
+    for (const sz of [-3.0, 3.0]) {
+      const wh = new THREE.Mesh(wheelGeo, darkMat); wh.position.set(sx, 0.58, sz); g.add(wh);
+    }
+  }
+  return g;
+}
+
+// 객차 모델 (황금 열차량이면 golden=true → 금색 발광 객차)
+function createCarModel(spec, golden) {
+  const c = spec.colors;
+  const g = new THREE.Group();
+  let bodyMat, roofMat, stripeMat, glassMat;
+  if (golden) {
+    bodyMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, roughness: 0.3, metalness: 0.55, emissive: 0xffa000, emissiveIntensity: 0.7 });
+    roofMat = new THREE.MeshStandardMaterial({ color: 0xffe68a, roughness: 0.3, metalness: 0.5, emissive: 0xffb300, emissiveIntensity: 0.65 });
+    stripeMat = new THREE.MeshBasicMaterial({ color: 0xfff8cf });
+    glassMat = new THREE.MeshStandardMaterial({ color: 0x4a2e00, roughness: 0.2, metalness: 0.5, emissive: 0x2e1a00, emissiveIntensity: 0.6 });
+  } else {
+    bodyMat = new THREE.MeshStandardMaterial({ color: c.silver, roughness: 0.4, metalness: 0.4 });
+    roofMat = new THREE.MeshStandardMaterial({ color: c.loco, roughness: 0.45, metalness: 0.35 });
+    stripeMat = new THREE.MeshBasicMaterial({ color: c.stripe });
+    glassMat = new THREE.MeshStandardMaterial({ color: c.window, roughness: 0.15, metalness: 0.6, emissive: new THREE.Color(c.window), emissiveIntensity: 0.5 });
+  }
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b2433, roughness: 0.7, metalness: 0.2 });
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.5, 8.7), darkMat);
+  chassis.position.y = 0.82; chassis.castShadow = true; g.add(chassis);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.95, 2.4, 8.5), bodyMat);
+  body.position.y = 2.26; body.castShadow = true; g.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.3, 7.7), roofMat);
+  roof.position.y = 3.6; g.add(roof);
+  const winBand = new THREE.Mesh(new THREE.BoxGeometry(2.99, 0.62, 6.6), glassMat);
+  winBand.position.y = 2.72; g.add(winBand);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.2, 8.6), stripeMat);
+  stripe.position.y = 1.38; g.add(stripe);
+  const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.32, 14);
+  wheelGeo.rotateZ(Math.PI / 2);
+  for (const sx of [-1.42, 1.42]) {
+    for (const sz of [-2.6, 2.6]) {
+      const wh = new THREE.Mesh(wheelGeo, darkMat); wh.position.set(sx, 0.52, sz); g.add(wh);
+    }
+  }
+  return g;
+}
+
+// 추격 열차 (어두운 차체 + 경광등 점멸 + 붉은 수직 광기둥)
+function createChaserModel() {
+  const spec = { colors: { loco: '#262b36', silver: '#8d98a6', stripe: '#ef4444', window: '#05070d', glow: '#ff3b30' } };
+  const g = createLocomotiveModel(spec);
+  const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b });
+  const beacon = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 1.1), beaconMat);
+  beacon.position.set(0, 4.2, 1.0); g.add(beacon);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 3.2, 48, 12, 1, true), beamMat);
+  beam.position.y = 27; g.add(beam);
+  g.userData.flashMats = [beaconMat, beamMat];
+  return g;
+}
+
+// 황금 열차량 픽업 마커 (수직 광기둥 + 회전하는 황금 객차 + 바닥 링 + 글로우)
+function createGoldenMarker() {
+  const group = new THREE.Group();
+  // 수직 광기둥: 건물에 가려도 멀리서 보이도록 depthTest 를 끄고(additive) 위로 갈수록 사그라든다.
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color('#ffd54a') } },
+    transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime; uniform vec3 uColor; varying vec2 vUv;
+      void main() {
+        float fade = pow(1.0 - vUv.y, 0.85);
+        float pulse = 0.72 + 0.28 * sin(uTime * 3.2 - vUv.y * 8.0);
+        float rim = 0.6 + 0.4 * pow(abs(sin(vUv.x * 3.14159)), 1.5);
+        float a = fade * pulse * rim * 0.6;
+        gl_FragColor = vec4(uColor * a, a);
+      }`
+  });
+  const outer = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.4, 185, 20, 1, true), beamMat);
+  outer.position.y = 92.5; outer.renderOrder = 20; group.add(outer);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.7, 185, 12, 1, true), beamMat);
+  core.position.y = 92.5; core.renderOrder = 21; group.add(core);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.65, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd54a }));
+  ring.geometry.rotateX(Math.PI / 2);
+  ring.position.y = 1.2; group.add(ring);
+  const floatCar = createCarModel(TRAINS.ktx, true);
+  floatCar.scale.setScalar(1.15);
+  floatCar.position.y = 19; group.add(floatCar);
+  if (!GLOW_TEX) GLOW_TEX = makeGlowTexture();
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xffcf4d, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.scale.set(24, 24, 1); glow.position.y = 19; group.add(glow);
+  // 먼 거리에서도 빛나는 상단 비콘 (광기둥 꼭대기)
+  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xffe27a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+  beacon.scale.set(14, 14, 1); beacon.position.y = 185; beacon.renderOrder = 22; group.add(beacon);
+  group.userData = { beamMat, floatCar, ring, glow, beacon };
+  group.visible = false;
+  return group;
+}
+
+function spawnGoldBurst(x, y, z) {
+  for (let i = 0; i < 18; i++) {
+    const mat = new THREE.SpriteMaterial({ map: GLOW_TEX, color: i % 2 ? 0xffe680 : 0xffb300, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(2.4, 2.4, 1);
+    sp.position.set(x + (Math.random() - 0.5) * 2, y + Math.random() * 4, z + (Math.random() - 0.5) * 2);
+    const ang = Math.random() * Math.PI * 2, spd = 14 + Math.random() * 26;
+    sp.userData = { vx: Math.cos(ang) * spd, vy: 16 + Math.random() * 30, vz: Math.sin(ang) * spd, life: 0.95, maxLife: 0.95, mat };
+    scene.add(sp);
+    sparkles.push(sp);
+  }
+}
+function updateSparkles(dt) {
+  for (let i = sparkles.length - 1; i >= 0; i--) {
+    const sp = sparkles[i], u = sp.userData;
+    u.life -= dt;
+    if (u.life <= 0) { scene.remove(sp); sp.material.dispose(); sparkles.splice(i, 1); continue; }
+    u.vy -= 44 * dt;
+    sp.position.x += u.vx * dt; sp.position.y += u.vy * dt; sp.position.z += u.vz * dt;
+    const k = Math.max(0, u.life / u.maxLife);
+    u.mat.opacity = k;
+    sp.scale.setScalar(1.2 + 2.2 * k);
+  }
+}
+function animateMarker(time) {
+  if (!markerGroup || !markerGroup.visible) return;
+  const u = markerGroup.userData;
+  u.beamMat.uniforms.uTime.value = time;
+  u.floatCar.rotation.y = time * 1.4;
+  u.floatCar.position.y = 19 + Math.sin(time * 2.2) * 1.5;
+  const pulse = 1 + Math.sin(time * 4.0) * 0.09;
+  u.ring.scale.setScalar(pulse);
+  const gs = 24 + Math.sin(time * 3.0) * 4;
+  u.glow.scale.set(gs, gs, 1);
+  const bs = 14 + Math.sin(time * 3.4) * 3;
+  u.beacon.scale.set(bs, bs, 1);
+}
+
+// ============================================================================
+// 7. GAME STATE & RULES  (2D game.js 의 확정 규칙을 3D 좌표계로 이식)
+// ============================================================================
+function createGameState() {
+  const saved = safeStorageGet(CONFIG.storageTrainKey);
+  const best = parseFloat(safeStorageGet(CONFIG.storageBestKey) || '0') || 0;
+  return {
+    state: State.MENU,
+    selectedTrain: TRAINS[saved] ? saved : 'ktx',
+    graph: null,
+    elapsedSec: 0, switchCount: 0, nearMissCount: 0, nearMissCooldown: 0,
+    spawnedSecondChaser: false,
+    boostEnergy: CONFIG.boostMax, fuel: 100, fuelWarned: false,
+    collectedCars: 0, carPickupNodeId: null, carPickupNode: null,
+    bestSec: best,
+    input: { throttle: false, brake: false, boost: false },
+    player: { from: 0, to: 0, t: 0, velocity: 0, x: -77, z: 24, heading: 0 },
+    chasers: [],
+    trail: [], odo: 0, maxOdo: 0,
+    distField: null, distFieldTarget: -1, distFieldTimer: 0,
+    minChaserDist: Infinity,
+    branchChoices: new Map(),   // (분기역, 들어온 역) 쌍마다 Q로 고른 다음 역
+    branchPulse: 0,             // Q를 누른 직후 3D 분기 강조 펄스(1 → 0)
+    upcoming: null,             // 이번 프레임의 다가오는 분기(계산 결과 캐시)
+    cam: { mode: 'follow', yaw: 0, yawOffset: 0, pitch: 0.38, dist: 40, topHeight: 200, look: new THREE.Vector3(0, 0, 0), initialized: false }
+  };
+}
+
+function clearDynamic() {
+  if (consistGroup) { scene.remove(consistGroup); consistGroup = null; }
+  vehicleMeshes.length = 0;
+  if (game) for (const ch of game.chasers) { if (ch.mesh) scene.remove(ch.mesh); }
+  for (const sp of sparkles) scene.remove(sp);
+  sparkles.length = 0;
+}
+
+function computeTrainPos(train) {
+  const g = game.graph;
+  const a = g.nodes[train.from], b = g.nodes[train.to];
+  train.x = a.x + (b.x - a.x) * train.t;
+  train.z = a.z + (b.z - a.z) * train.t;
+  train.heading = Math.atan2(b.x - a.x, b.z - a.z);
+}
+
+function resetWorld() {
+  clearDynamic();
+  const spec = TRAINS[game.selectedTrain];
+  game.graph = buildMetroGraph();
+  game.elapsedSec = 0; game.switchCount = 0; game.nearMissCount = 0; game.nearMissCooldown = 0;
+  game.spawnedSecondChaser = false;
+  game.boostEnergy = CONFIG.boostMax;
+  game.fuel = spec.fuelMax;
+  game.fuelWarned = false;
+  game.collectedCars = 0;
+  game.carPickupNodeId = null; game.carPickupNode = null;
+  game.minChaserDist = Infinity;
+  game.branchChoices.clear(); game.branchPulse = 0; game.upcoming = null;
+  removeBranchViz();
+  if (ui.branchHud) { ui.branchHud.classList.add('hidden'); }
+  _branchHudSig = '';
+  game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+
+  const g = game.graph;
+  // 2D 게임과 같은 출발 지점: 서울 -> 공덕 구간 25% 지점
+  const pFrom = g.idByName.get('서울');
+  const pTo = g.idByName.get('공덕');
+  game.player = { from: pFrom, to: pTo, t: 0.25, velocity: 140 * SPEED_SCALE, x: 0, z: 0, heading: 0 };
+  computeTrainPos(game.player);
+
+  // 추격 열차 1호: 잠실 -> 몽촌토성 구간 20% 지점
+  const cFrom = g.idByName.get('잠실');
+  const cTo = g.idByName.get('몽촌토성');
+  game.chasers = [makeChaser(1, cFrom, cTo, 0.2)];
+  const targetNodeId = game.player.to;
+  game.distField = bfsDistField(g, targetNodeId);
+  game.distFieldTarget = targetNodeId;
+  game.distFieldTimer = 0.4;
+
+  initTrail();
+  rebuildConsist();
+  spawnCarPickup(-1);
+
+  // 카메라 초기화
+  game.cam.mode = game.cam.mode || 'follow';
+  game.cam.yaw = game.player.heading + Math.PI;
+  game.cam.yawOffset = 0;
+  game.cam.pitch = 0.38;
+  game.cam.dist = 40;
+  game.cam.initialized = false;
+  ui.btnView.textContent = game.cam.mode === 'follow' ? '탑뷰 V' : '추적 V';
+}
+
+// --- 편성(기관차 + 객차들) 추적 궤적 -----------------------------------------
+function initTrail() {
+  const p = game.player;
+  game.trail = [];
+  game.odo = 0; game.maxOdo = 0;
+  const hx = Math.sin(p.heading), hz = Math.cos(p.heading);
+  game.trail.push({ x: p.x, z: p.z, d: 0 });
+  for (let k = 1; k <= TRAIL_MAX + 10; k++) game.trail.push({ x: p.x - hx * k, z: p.z - hz * k, d: -k });
+}
+function recordTrail() {
+  if (game.odo > game.maxOdo + 0.5) {
+    game.maxOdo = game.odo;
+    game.trail.unshift({ x: game.player.x, z: game.player.z, d: game.odo });
+    while (game.trail.length > 2 && game.trail[game.trail.length - 1].d < game.odo - TRAIL_MAX) game.trail.pop();
+  }
+}
+// 궤적 상의 좌표 d 지점 샘플링 (d = odo - 거리)
+function sampleTrail(d, out) {
+  const t = game.trail;
+  const n = t.length;
+  if (n < 2) { out.x = game.player.x; out.z = game.player.z; out.dx = 0; out.dz = 1; return out; }
+  if (d >= t[0].d) {
+    out.x = t[0].x; out.z = t[0].z;
+    out.dx = t[0].x - t[1].x; out.dz = t[0].z - t[1].z;
+    return out;
+  }
+  if (d <= t[n - 1].d) {
+    out.x = t[n - 1].x; out.z = t[n - 1].z;
+    out.dx = t[n - 2].x - t[n - 1].x; out.dz = t[n - 2].z - t[n - 1].z;
+    return out;
+  }
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (t[mid].d > d) lo = mid; else hi = mid;
+  }
+  const a = t[lo], b = t[hi];
+  const f = (a.d - d) / (a.d - b.d || 1);
+  out.x = a.x + (b.x - a.x) * f;
+  out.z = a.z + (b.z - a.z) * f;
+  out.dx = a.x - b.x; out.dz = a.z - b.z;
+  return out;
+}
+
+function carOffset(i) {
+  if (i === 0) return 0;
+  return LOCO_REAR + CAR_GAP + CAR_HALF + (i - 1) * (2 * CAR_HALF + CAR_GAP);
+}
+// 현재 편성의 맨 뒤 차량 뒷범퍼까지 거리 (기관차 중심 기준)
+function consistRear() {
+  if (!vehicleMeshes.length) return 0;
+  return carOffset(vehicleMeshes.length - 1) + CAR_HALF;
+}
+
+function rebuildConsist() {
+  consistGroup = new THREE.Group();
+  scene.add(consistGroup);
+  vehicleMeshes.length = 0;
+  const spec = TRAINS[game.selectedTrain];
+  const loco = createLocomotiveModel(spec);
+  consistGroup.add(loco); vehicleMeshes.push(loco);
+  const baseCar = createCarModel(spec, false);      // 기본 2량 편성 (기관차 + 일반 객차 1량)
+  consistGroup.add(baseCar); vehicleMeshes.push(baseCar);
+  updateConsist();
+}
+function attachGoldenCar() {
+  const spec = TRAINS[game.selectedTrain];
+  const car = createCarModel(spec, true);
+  consistGroup.add(car);
+  vehicleMeshes.push(car);
+}
+
+const _sa = { x: 0, z: 0, dx: 0, dz: 0 };
+const _sb = { x: 0, z: 0, dx: 0, dz: 0 };
+function updateConsist() {
+  const p = game.player;
+  for (let i = 0; i < vehicleMeshes.length; i++) {
+    const mesh = vehicleMeshes[i];
+    if (i === 0) {
+      mesh.position.set(p.x, TRACK_Y, p.z);
+      mesh.rotation.y = p.heading;
+    } else {
+      const off = carOffset(i);
+      sampleTrail(game.odo - off + 0.7, _sa);
+      sampleTrail(game.odo - off - 0.7, _sb);
+      mesh.position.set((_sa.x + _sb.x) / 2, TRACK_Y, (_sa.z + _sb.z) / 2);
+      const ddx = _sa.x - _sb.x, ddz = _sa.z - _sb.z;
+      if (ddx * ddx + ddz * ddz > 1e-6) mesh.rotation.y = Math.atan2(ddx, ddz);
+    }
+  }
+}
+
+// --- 황금 열차량 픽업 ---------------------------------------------------------
+function spawnCarPickup(excludeId) {
+  const g = game.graph, p = game.player;
+  const candidates = g.nodes.filter((n) => {
+    if (n.id === excludeId) return false;
+    const d = Math.hypot(n.x - p.x, n.z - p.z);
+    return d >= 220 && d <= 1200;
+  });
+  const preferred = candidates.filter((n) => n.isJunction || MAJOR_STATION_NAMES.has(n.label));
+  const pool = preferred.length ? preferred : (candidates.length ? candidates : g.nodes.filter((n) => n.id !== excludeId));
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  setCarPickup(picked);
+}
+// 황금 열차량 목표 역을 세 번들 위에 표시한다
+function setCarPickup(node) {
+  game.carPickupNodeId = node.id;
+  game.carPickupNode = node;
+  if (markerGroup) {
+    markerGroup.position.set(node.x, TRACK_Y, node.z);
+    markerGroup.visible = true;
+  }
+}
+
+function gainCar(node) {
+  game.collectedCars += 1;
+  attachGoldenCar();
+  spawnGoldBurst(node.x, TRACK_Y + 8, node.z);
+  if (game.collectedCars >= CONFIG.targetCars) {
+    if (markerGroup) markerGroup.visible = false;
+    game.carPickupNodeId = null; game.carPickupNode = null;
+    gameWin();
+    return;
+  }
+  const prevTarget = game.carPickupNodeId;
+  spawnCarPickup(prevTarget);
+  const nextNode = game.carPickupNode;
+  showToast(`★ 황금 열차량 확보! (${game.collectedCars}/${CONFIG.targetCars}) · 다음: ${nextNode ? nextNode.label : '-'}`);
+  syncHud();
+}
+
+function checkCarPickup(forceNodeId) {
+  if (game.carPickupNodeId === null || game.state !== State.PLAYING) return;
+  const node = game.carPickupNode;
+  if (!node) return;
+  const hitByNode = forceNodeId !== undefined && forceNodeId !== null && forceNodeId === game.carPickupNodeId;
+  const hitByDist = Math.hypot(node.x - game.player.x, node.z - game.player.z) <= CONFIG.pickupRadius;
+  if (!hitByNode && !hitByDist) return;
+  gainCar(node);
+}
+
+// --- 분기 전환(Q) — 진행 방향 기준 '모든 후보 선로'를 주행 중 언제든지 순환 -----
+// 선택 상태는 (분기역, 들어온 역) 쌍마다 'Q로 고른 다음 역'으로 기억한다(game.branchChoices).
+// 저장된 값이 없으면 '곧게 가는 선로'(진행 방향과 가장 가까운 선로)가 기본 선택이다.
+function branchKey(nodeId, prevId) { return nodeId * 100000 + prevId; }
+
+// 분기역 nodeId 에 prevId 쪽에서 들어왔을 때 갈 수 있는 모든 후보 선로.
+// 진행 방향 기준 왼쪽(rel<0) → 오른쪽(rel>0) 순으로 정렬해 돌려준다.
+function getBranchOptions(nodeId, prevId) {
+  const g = game.graph, node = g.nodes[nodeId], prevNode = g.nodes[prevId];
+  const inAngle = Math.atan2(node.z - prevNode.z, node.x - prevNode.x);
+  return node.neighbors
+    .filter((e) => e.to !== prevId)
+    .map((e) => {
+      const dst = g.nodes[e.to];
+      const dx = dst.x - node.x, dz = dst.z - node.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const outAngle = Math.atan2(dz, dx);
+      let rel = outAngle - inAngle;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel < -Math.PI) rel += Math.PI * 2;
+      return { to: e.to, rel, len, ux: dx / len, uz: dz / len, lineName: e.lineName, color: e.color };
+    })
+    .sort((a, b) => a.rel - b.rel);
+}
+// 기본 선택 = 진행 방향에서 가장 덜 꺾이는 선로(직진)
+function defaultBranchIndex(options) {
+  if (options.length < 2) return 0;
+  let best = 0, bestAbs = Infinity;
+  for (let i = 0; i < options.length; i++) {
+    const a = Math.abs(options[i].rel);
+    if (a < bestAbs) { bestAbs = a; best = i; }
+  }
+  return best;
+}
+// 선택을 소비하지 않고 계산만 하는 다음 역(앞으로 지나갈 직선 구간 탐색용)
+function plainNextNode(currId, prevId) {
+  const node = game.graph.nodes[currId];
+  const options = getBranchOptions(currId, prevId);
+  if (options.length === 0) return prevId;                     // 막다른 역 → 되돌아감
+  if (options.length === 1 || !node.isJunction) return options[0].to;
+  return options[defaultBranchIndex(options)].to;
+}
+// 실제로 역에 도착했을 때 다음 역을 결정하고, 그 분기에 저장된 Q 선택을 소비한다.
+function choosePlayerNextNode(currId, prevId) {
+  const node = game.graph.nodes[currId];
+  const options = getBranchOptions(currId, prevId);
+  if (options.length === 0) return prevId;
+  if (options.length === 1 || !node.isJunction) return options[0].to;
+  const key = branchKey(currId, prevId);
+  let index = defaultBranchIndex(options);
+  if (game.branchChoices.has(key)) {
+    const stored = game.branchChoices.get(key);
+    const k = options.findIndex((o) => o.to === stored);
+    if (k >= 0) index = k;
+    game.branchChoices.delete(key);
+  }
+  return options[index].to;
+}
+// 지금 진행 방향에서 다가오는(또는 지금 진입 중인) 분기역과 모든 후보 선로.
+// 정거장 수 제한 없이 다음 분기역까지 탐색하므로 주행 중 어느 위치에서도 Q가 동작한다.
+function getUpcomingBranch() {
+  if (!game.graph) return null;
+  const g = game.graph, p = game.player;
+  const movingReverse = p.velocity < -5;
+  let currId = movingReverse ? p.from : p.to;
+  let prevId = movingReverse ? p.to : p.from;
+  const path = [];
+  const seen = new Set();
+  for (let hop = 0; hop < 120; hop++) {
+    const node = g.nodes[currId];
+    path.push(currId);
+    const options = getBranchOptions(currId, prevId);
+    if (node.isJunction && options.length >= 2) {
+      const key = branchKey(currId, prevId);
+      let index = defaultBranchIndex(options), chosenByQ = false;
+      if (game.branchChoices.has(key)) {
+        const k = options.findIndex((o) => o.to === game.branchChoices.get(key));
+        if (k >= 0) { index = k; chosenByQ = true; }
+      }
+      return { nodeId: currId, prevId, hop, movingReverse, options, index, chosenByQ, path, selected: options[index] };
+    }
+    const sk = branchKey(currId, prevId);
+    if (seen.has(sk)) return null;
+    seen.add(sk);
+    const nextId = plainNextNode(currId, prevId);
+    prevId = currId; currId = nextId;
+  }
+  return null;
+}
+function getUpcomingJunction() {
+  const up = getUpcomingBranch();
+  return up ? { nodeId: up.nodeId, prevId: up.prevId, hop: up.hop } : null;
+}
+// Q: 다가오는 분기역의 선택을 다음 후보 선로로 돌린다(delta<0 이면 역순).
+function toggleNextJunction(delta) {
+  if (game.state !== State.PLAYING) return;
+  const g = game.graph;
+  const up = getUpcomingBranch();
+  if (!up) { showToast('🔀 전환할 다음 분기역이 없습니다'); return; }
+  const node = g.nodes[up.nodeId];
+  const n = up.options.length;
+  if (n < 2) { showToast(`🔀 ${node.label}은 분기할 선로가 없습니다`); return; }
+  const d = delta < 0 ? -1 : 1;
+  const nextIdx = ((up.index + d) % n + n) % n;
+  const chosen = up.options[nextIdx];
+  game.branchChoices.set(branchKey(up.nodeId, up.prevId), chosen.to);
+  game.switchCount += 1;
+  game.branchPulse = 1;
+  showToast(`🔀 ${node.label} → ${g.nodes[chosen.to].label} 방향으로 전환 (${nextIdx + 1}/${n})`);
+  // 누른 그 프레임에 3D 분기 표시·이름표·HUD 를 즉시 갱신한다.
+  game.upcoming = getUpcomingBranch();
+  if (game.upcoming) {
+    rebuildBranchViz(game.upcoming);
+    updateBranchLabels(game.upcoming);
+    syncBranchHud(true);
+  }
+}
+
+// --- 3D 분기 시각화: 선택된 선로(시안 발광) vs 다른 후보 선로(주황 점선) ---------
+const BRANCH_SEL_HEX = 0x38bdf8;    // 선택된(지금 가는) 선로 — 시안
+const BRANCH_OTHER_HEX = 0xff9d2e;  // 다른 후보 선로 — 주황/앰버
+let branchVizGroup = null;
+let branchVizKey = '';
+
+// 분기 후보 선로를 그리는 길이(분기역에서 화살촉까지). 너무 짧은 구간은 역 앞까지만.
+function branchSpan(len, isSel) {
+  return Math.max(14, Math.min(len - 6, isSel ? 90 : 74));
+}
+function disposeObject3D(obj) {
+  obj.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) { if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose()); else o.material.dispose(); }
+  });
+}
+function removeBranchViz() {
+  if (branchVizGroup) { scene.remove(branchVizGroup); disposeObject3D(branchVizGroup); branchVizGroup = null; }
+  branchVizKey = '';
+}
+// 평면 띠/삼각형을 정점 배열에 직접 추가한다 (한 재질 = 한 메시로 그려 드로우콜 절약)
+function pushFlatQuad(arr, ax, az, bx, bz, th, y) {
+  const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
+  const nx = (-dz / L) * th * 0.5, nz = (dx / L) * th * 0.5;
+  arr.push(
+    ax + nx, y, az + nz, bx + nx, y, bz + nz, bx - nx, y, bz - nz,
+    ax + nx, y, az + nz, bx - nx, y, bz - nz, ax - nx, y, az - nz
+  );
+}
+function pushFlatTri(arr, ax, az, bx, bz, cx, cz, y) {
+  arr.push(ax, y, az, bx, y, bz, cx, y, cz);
+}
+function rebuildBranchViz(up) {
+  if (!scene) return;
+  removeBranchViz();
+  const g = game.graph, node = g.nodes[up.nodeId], p = game.player;
+  branchVizKey = up.nodeId + '|' + up.prevId + '|' + up.index;
+  const group = new THREE.Group();
+  const Y = TRACK_Y + 0.62;
+  const selPos = [], othPos = [];
+
+  // 1) 지금 타고 가는 길: 기관차 → 다음 역 → … → 분기역까지 시안 라인
+  let fx = p.x, fz = p.z;
+  for (const id of up.path) {
+    const n = g.nodes[id];
+    pushFlatQuad(selPos, fx, fz, n.x, n.z, 1.15, Y - 0.08);
+    fx = n.x; fz = n.z;
+  }
+
+  // 2) 분기역에서 뻗는 모든 후보 선로(점선 가이드 + 셰브론 + 화살촉)
+  for (let k = 0; k < up.options.length; k++) {
+    const o = up.options[k];
+    const isSel = k === up.index;
+    const arr = isSel ? selPos : othPos;
+    const span = branchSpan(o.len, isSel);
+    const P = (s, r) => [node.x + o.ux * s - o.uz * r, node.z + o.uz * s + o.ux * r];
+    // 점선 가이드
+    const dashLen = isSel ? 5.5 : 5.0, gap = isSel ? 3.2 : 4.0, th = isSel ? 1.25 : 1.05;
+    for (let s = 4; s < span - dashLen; s += dashLen + gap) {
+      const a = P(s, 0), b = P(s + dashLen, 0);
+      pushFlatQuad(arr, a[0], a[1], b[0], b[1], th, Y);
+    }
+    // 방향 셰브론(▶ 꺾쇠)
+    const back = isSel ? 6.4 : 5.8, hw = isSel ? 4.6 : 4.2, cth = isSel ? 1.6 : 1.35, space = isSel ? 12.5 : 12.5;
+    for (let s = 12 + back; s < span - 1; s += space) {
+      const l = P(s - back, -hw), t = P(s, 0), r = P(s - back, hw);
+      pushFlatQuad(arr, l[0], l[1], t[0], t[1], cth, Y + 0.12);
+      pushFlatQuad(arr, t[0], t[1], r[0], r[1], cth, Y + 0.12);
+    }
+    // 화살촉
+    const tip = span + (isSel ? 9 : 7), ahw = isSel ? 5.0 : 4.2;
+    const tp = P(tip, 0), b1 = P(span, -ahw), b2 = P(span, ahw);
+    pushFlatTri(arr, tp[0], tp[1], b1[0], b1[1], b2[0], b2[1], Y + 0.12);
+  }
+
+  const toGeo = (arr) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    geo.computeBoundingSphere();
+    return geo;
+  };
+  const selMat = new THREE.MeshBasicMaterial({ color: BRANCH_SEL_HEX, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+  const othMat = new THREE.MeshBasicMaterial({ color: BRANCH_OTHER_HEX, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false });
+  if (selPos.length) { const m = new THREE.Mesh(toGeo(selPos), selMat); m.renderOrder = 6; m.frustumCulled = false; group.add(m); }
+  if (othPos.length) { const m = new THREE.Mesh(toGeo(othPos), othMat); m.renderOrder = 5; m.frustumCulled = false; group.add(m); }
+
+  // 3) 선택된 방향 3D 콘 + 분기역 링 + 글로우
+  const sel = up.selected;
+  const span = branchSpan(sel.len, true);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.4, 7.2, 16), new THREE.MeshBasicMaterial({ color: 0x7dd3fc, toneMapped: false, fog: false }));
+  cone.position.set(node.x + sel.ux * (span + 8), TRACK_Y + 1.9, node.z + sel.uz * (span + 8));
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(sel.ux, 0, sel.uz));
+  cone.renderOrder = 7; group.add(cone);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.6, 8, 30), new THREE.MeshBasicMaterial({ color: BRANCH_SEL_HEX, toneMapped: false, transparent: true, opacity: 0.95, fog: false }));
+  ring.geometry.rotateX(Math.PI / 2);
+  ring.position.set(node.x, TRACK_Y + 1.05, node.z);
+  ring.renderOrder = 7; group.add(ring);
+
+  if (!GLOW_TEX) GLOW_TEX = makeGlowTexture();
+  const glowJ = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0x38bdf8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false, fog: false }));
+  glowJ.position.set(node.x, TRACK_Y + 4, node.z); glowJ.scale.set(16, 16, 1); glowJ.renderOrder = 30; group.add(glowJ);
+
+  group.userData = { selMat, othMat, cone, ring, glowJ };
+  scene.add(group);
+  branchVizGroup = group;
+}
+// 매 프레임: 다가오는 분기를 다시 계산해 3D 표시를 갱신하고 Q 펄스를 애니메이션한다.
+function updateBranchViz(dt, time) {
+  if (game.branchPulse > 0) game.branchPulse = Math.max(0, game.branchPulse - dt * 1.5);
+  const up = game.state === State.PLAYING ? getUpcomingBranch() : null;
+  game.upcoming = up;
+  if (!up) { if (branchVizGroup) branchVizGroup.visible = false; return; }
+  const key = up.nodeId + '|' + up.prevId + '|' + up.index;
+  if (!branchVizGroup || key !== branchVizKey) rebuildBranchViz(up);
+  const grp = branchVizGroup; if (!grp) return;
+  grp.visible = true;
+  const u = grp.userData;
+  const beat = 0.5 + 0.5 * Math.sin(time * 5.2);
+  const pulse = game.branchPulse;
+  u.selMat.opacity = clamp(0.7 + 0.25 * beat + pulse * 0.4, 0, 1);
+  u.othMat.opacity = clamp(0.95 - 0.16 * beat, 0, 1);
+  u.cone.scale.setScalar(1 + 0.14 * beat + pulse * 0.55);
+  u.ring.scale.setScalar(1 + 0.08 * beat + pulse * 0.45);
+  u.glowJ.scale.setScalar(15 + 4 * beat + pulse * 14);
+  u.ring.material.opacity = 0.65 + 0.35 * beat;
+}
+// 3D 분기 화살표 머리 위의 역 이름표(선택됨 ▶ / 후보 ○)
+function updateBranchLabels(up) {
+  const arr = ui.branchLabels; if (!arr) return;
+  if (!up) { for (const el of arr) el.style.display = 'none'; return; }
+  const g = game.graph, node = g.nodes[up.nodeId];
+  for (let i = 0; i < arr.length; i++) {
+    const el = arr[i];
+    if (i >= up.options.length) { el.style.display = 'none'; continue; }
+    const o = up.options[i];
+    const isSel = i === up.index;
+    const span = branchSpan(o.len, isSel);
+    const tx = node.x + o.ux * (span + 16), tz = node.z + o.uz * (span + 16);
+    const text = (isSel ? '선택됨 ▶ ' : '○ ') + g.nodes[o.to].label;
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.toggle('sel', isSel);
+    placeLabel(el, tx, TRACK_Y + (isSel ? 24 : 13), tz, false);
+  }
+}
+// 분기 HUD: `🔀 공덕 분기 · Q 선로 전환 (1/6) · 선택됨 ▶ 대흥 · 후보: ...`
+let _branchHudSig = '';
+function syncBranchHud(flash) {
+  if (!ui.branchHud) return;
+  const up = game.upcoming;
+  if (game.state !== State.PLAYING || !up) {
+    if (!ui.branchHud.classList.contains('hidden')) ui.branchHud.classList.add('hidden');
+    _branchHudSig = '';
+    return;
+  }
+  const g = game.graph, node = g.nodes[up.nodeId];
+  const sig = up.nodeId + '|' + up.prevId + '|' + up.index + '|' + up.hop;
+  if (sig !== _branchHudSig) {
+    _branchHudSig = sig;
+    const n = up.options.length;
+    const optsHtml = up.options.map((o, k) => `<span class="bh-opt${k === up.index ? ' on' : ''}">${k === up.index ? '▶ ' : ''}${g.nodes[o.to].label}</span>`).join('<span class="bh-sep"> · </span>');
+    ui.branchHud.innerHTML =
+      `<span class="bh-node">🔀 ${node.label}${up.hop === 0 ? ' 분기' : ` <i>${up.hop}정거장 앞</i>`}</span>` +
+      `<span class="bh-q">Q 선로 전환 <b class="bh-cnt">(${up.index + 1}/${n})</b></span>` +
+      `<span class="bh-sel">선택됨 ▶ ${g.nodes[up.selected.to].label}</span>` +
+      `<span class="bh-opts">후보: ${optsHtml}</span>`;
+    ui.branchHud.classList.remove('hidden');
+  }
+  if (flash) {
+    ui.branchHud.classList.remove('flash');
+    void ui.branchHud.offsetWidth;
+    ui.branchHud.classList.add('flash');
+  }
+}
+
+// --- 연료 보급 (환승역 = 분기점, 또는 주요역) --------------------------------
+function refillFuelIfJunction(nodeId) {
+  const spec = TRAINS[game.selectedTrain];
+  const node = game.graph.nodes[nodeId];
+  if (node && (node.isJunction || MAJOR_STATION_NAMES.has(node.label)) && game.fuel < spec.fuelMax) {
+    const prevRatio = (game.fuel / spec.fuelMax) * 100;
+    game.fuel = Math.min(spec.fuelMax, game.fuel + CONFIG.fuelRefillAtJunction);
+    if (prevRatio < 92) showToast(`⛽ ${node.label} 연료 보급 +${CONFIG.fuelRefillAtJunction}`);
+  }
+}
+
+// --- 플레이어 이동 (2D advancePlayerManual 이식) -----------------------------
+function advancePlayerManual(deltaDist) {
+  const p = game.player, g = game.graph;
+  let remaining = deltaDist;
+  let guard = 0;
+  while (Math.abs(remaining) > 1e-6 && guard++ < 64) {
+    const segLen = edgeLength(g, p.from, p.to);
+    if (remaining > 0) {
+      const distToEnd = (1 - p.t) * segLen;
+      if (remaining < distToEnd) {
+        p.t += remaining / segLen;
+        remaining = 0;
+      } else {
+        remaining -= distToEnd;
+        const prev = p.from, curr = p.to;
+        refillFuelIfJunction(curr);
+        checkCarPickup(curr);
+        if (game.state !== State.PLAYING) return;
+        p.from = curr;
+        p.to = choosePlayerNextNode(curr, prev);
+        p.t = 0;
+      }
+    } else {
+      const distToStart = p.t * segLen;
+      const absRem = -remaining;
+      if (absRem < distToStart) {
+        p.t -= absRem / segLen;
+        remaining = 0;
+      } else {
+        remaining += distToStart;
+        const curr = p.from, prev = p.to;
+        refillFuelIfJunction(curr);
+        checkCarPickup(curr);
+        if (game.state !== State.PLAYING) return;
+        const nextBack = choosePlayerNextNode(curr, prev);
+        p.from = nextBack;
+        p.to = curr;
+        p.t = 1;
+      }
+    }
+  }
+  computeTrainPos(p);
+}
+
+// --- 추격 열차 ---------------------------------------------------------------
+function makeChaser(id, from, to, t) {
+  const g = game.graph;
+  const ch = { id, from, to, t, x: 0, z: 0, heading: 0, mesh: null };
+  const a = g.nodes[from], b = g.nodes[to];
+  ch.x = a.x + (b.x - a.x) * t; ch.z = a.z + (b.z - a.z) * t;
+  ch.heading = Math.atan2(b.x - a.x, b.z - a.z);
+  ch.mesh = createChaserModel();
+  ch.mesh.position.set(ch.x, TRACK_Y, ch.z);
+  ch.mesh.rotation.y = ch.heading;
+  scene.add(ch.mesh);
+  return ch;
+}
+function pickChaserNext(currId, prevId) {
+  const g = game.graph;
+  const n = g.nodes[currId];
+  const field = game.distField;
+  let best = prevId, bestScore = Infinity;
+  for (const e of n.neighbors) {
+    const d = field ? field[e.to] : 0;
+    if (d < 0) continue;
+    // 바로 뒤로 돌아가는 길은 최후의 수단 (막힌 역에서만)
+    const score = d + (e.to === prevId && n.neighbors.length > 1 ? 100 : 0);
+    if (score < bestScore) { bestScore = score; best = e.to; }
+  }
+  return best;
+}
+function advanceChaser(ch, dist) {
+  const g = game.graph;
+  let remaining = dist, guard = 0;
+  while (remaining > 0 && guard++ < 48) {
+    const segLen = edgeLength(g, ch.from, ch.to);
+    const distLeft = (1 - ch.t) * segLen;
+    if (remaining < distLeft) {
+      ch.t += remaining / segLen;
+      remaining = 0;
+    } else {
+      remaining -= distLeft;
+      const prev = ch.from, curr = ch.to;
+      ch.from = curr;
+      ch.to = pickChaserNext(curr, prev);
+      ch.t = 0;
+    }
+  }
+  const a = g.nodes[ch.from], b = g.nodes[ch.to];
+  ch.x = a.x + (b.x - a.x) * ch.t;
+  ch.z = a.z + (b.z - a.z) * ch.t;
+  ch.heading = Math.atan2(b.x - a.x, b.z - a.z);
+}
+function updateChaserMeshes(time) {
+  if (!game) return;
+  for (const ch of game.chasers) {
+    if (!ch.mesh) continue;
+    ch.mesh.position.set(ch.x, TRACK_Y, ch.z);
+    ch.mesh.rotation.y = ch.heading;
+    const flash = Math.sin(time * 11 + ch.id * 1.7) > 0;
+    const mats = ch.mesh.userData.flashMats || [];
+    for (const m of mats) m.color.setHex(flash ? 0xff2b2b : 0x3b82f6);
+  }
+}
+
+// --- 승리 / 패배 -------------------------------------------------------------
+function gameWin() {
+  game.state = State.OVER;
+  game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+  if (game.elapsedSec > game.bestSec) {
+    game.bestSec = game.elapsedSec;
+    safeStorageSet(CONFIG.storageBestKey, String(game.bestSec.toFixed(2)));
+  }
+  showResultOverlay('win');
+  syncHud();
+}
+function gameOver() {
+  game.state = State.OVER;
+  game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+  showResultOverlay('lose');
+  syncHud();
+}
+
+// --- 플레이 중 매 프레임 갱신 ------------------------------------------------
+function updatePlaying(dt) {
+  const g = game.graph, p = game.player, spec = TRAINS[game.selectedTrain];
+  game.elapsedSec += dt;
+  if (game.nearMissCooldown > 0) game.nearMissCooldown -= dt;
+
+  // 25초 뒤 2번 추격 열차 투입 (플레이어에서 가장 먼 역)
+  if (!game.spawnedSecondChaser && game.elapsedSec >= CONFIG.secondChaserSpawnSec) {
+    game.spawnedSecondChaser = true;
+    let farthest = 0, maxD = -1;
+    for (const n of g.nodes) {
+      const d = (n.x - p.x) * (n.x - p.x) + (n.z - p.z) * (n.z - p.z);
+      if (d > maxD) { maxD = d; farthest = n.id; }
+    }
+    const to = g.nodes[farthest].neighbors[0].to;
+    game.chasers.push(makeChaser(2, farthest, to, 0));
+    showToast('⚠ 경고: 추격 열차 2대 투입!');
+  }
+
+  // 부스터 에너지
+  const hasFuel = game.fuel > 0;
+  const boostActive = hasFuel && game.input.boost && game.boostEnergy > 1 && Math.abs(p.velocity) > 5 * SPEED_SCALE;
+  if (boostActive) game.boostEnergy = Math.max(0, game.boostEnergy - CONFIG.boostDrainPerSec * dt);
+  else game.boostEnergy = Math.min(CONFIG.boostMax, game.boostEnergy + spec.boostRegenPerSec * dt);
+
+  const maxFwd = (hasFuel ? spec.maxForwardSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed) * SPEED_SCALE;
+  const maxRev = (hasFuel ? spec.maxReverseSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed * 0.7) * SPEED_SCALE;
+  const accelBase = spec.accel * SPEED_SCALE;
+  const drag = CONFIG.playerCoastDrag * SPEED_SCALE;
+
+  if (game.input.throttle && !game.input.brake) {
+    const accel = accelBase * (boostActive ? 1.5 : 1);
+    if (p.velocity > maxFwd) p.velocity = Math.max(maxFwd, p.velocity - drag * 1.5 * dt);
+    else p.velocity = Math.min(maxFwd, p.velocity + accel * dt);
+  } else if (game.input.brake && !game.input.throttle) {
+    const brakeAccel = CONFIG.playerBrakeAccel * SPEED_SCALE * (boostActive ? 1.3 : 1);
+    if (p.velocity < -maxRev) p.velocity = Math.min(-maxRev, p.velocity + drag * 1.5 * dt);
+    else p.velocity = Math.max(-maxRev, p.velocity - brakeAccel * dt);
+  } else {
+    if (p.velocity > 0) p.velocity = Math.max(0, p.velocity - drag * dt);
+    else if (p.velocity < 0) p.velocity = Math.min(0, p.velocity + drag * dt);
+  }
+
+  const moveDelta = p.velocity * dt;
+  game.odo += moveDelta;
+  advancePlayerManual(moveDelta);
+  if (game.state !== State.PLAYING) return;
+  recordTrail();
+  checkCarPickup();
+  if (game.state !== State.PLAYING) return;
+
+  // 연료: "이동한 거리"에 비례해서만 소모 (정차 중에는 0). 부스터는 배율만큼 더 소모.
+  const movedDist = Math.abs(moveDelta);
+  if (movedDist > 0.0001 && game.fuel > 0) {
+    const drainRate = (spec.fuelDrainPerUnit / SPEED_SCALE) * (boostActive ? spec.fuelBoostDrainMultiplier : 1);
+    game.fuel = Math.max(0, game.fuel - movedDist * drainRate);
+  }
+  const fuelPct = (game.fuel / spec.fuelMax) * 100;
+  if (fuelPct <= 25 && !game.fuelWarned) { game.fuelWarned = true; showToast('⛽ 연료 부족! 환승역·주요역으로 이동하세요'); }
+  else if (fuelPct > 35) game.fuelWarned = false;
+
+  // 추격 열차 경로용 거리장 갱신
+  const targetNodeId = p.velocity < 0 ? p.from : p.to;
+  game.distFieldTimer -= dt;
+  if (game.distFieldTimer <= 0 || game.distFieldTarget !== targetNodeId) {
+    game.distField = bfsDistField(g, targetNodeId);
+    game.distFieldTarget = targetNodeId;
+    game.distFieldTimer = 0.4;
+  }
+
+  // 추격 열차 이동 + 충돌/근접 판정
+  const chaserSpeed = (CONFIG.chaserBaseSpeed + (game.elapsedSec / 60) * CONFIG.chaserSpeedRampPerMin) * SPEED_SCALE;
+  let minDist = Infinity;
+  for (const ch of game.chasers) {
+    advanceChaser(ch, chaserSpeed * dt);
+    const d = Math.hypot(ch.x - p.x, ch.z - p.z);
+    if (d < minDist) minDist = d;
+    if (d <= CONFIG.collisionRadius) { game.minChaserDist = d; gameOver(); return; }
+  }
+  if (minDist <= CONFIG.nearMissRadius && game.nearMissCooldown <= 0) {
+    game.nearMissCount += 1; game.nearMissCooldown = CONFIG.nearMissCooldownSec;
+    showToast('😮 아슬아슬 회피!');
+  }
+  game.minChaserDist = minDist;
+
+  updateConsist();
+}
+
+// ============================================================================
+// 8. CAMERA
+// ============================================================================
+const _v1 = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _v3 = new THREE.Vector3();
+const MENU_FOCUS = new THREE.Vector3(1070 - WORLD.ox, 8, 1390 - WORLD.oy);
+
+function toggleView() {
+  if (game.state !== State.PLAYING) return;
+  game.cam.mode = game.cam.mode === 'follow' ? 'top' : 'follow';
+  game.cam.yawOffset = 0;
+  game.cam.initialized = false;
+  ui.btnView.textContent = game.cam.mode === 'follow' ? '탑뷰 V' : '추적 V';
+  showToast(game.cam.mode === 'follow' ? '🎥 3인칭 추적 시점' : '🗺 탑뷰(오버뷰) 시점');
+}
+
+function updateCamera(dt, time) {
+  if (game.state === State.MENU) {
+    camera.up.set(0, 1, 0);
+    const ang = time * 0.055 + 0.5;
+    const rad = 300;
+    _v2.set(MENU_FOCUS.x + Math.sin(ang) * rad, 150, MENU_FOCUS.z + Math.cos(ang) * rad);
+    camera.position.lerp(_v2, 1 - Math.exp(-2.5 * dt));
+    game.cam.look.lerp(MENU_FOCUS, 1 - Math.exp(-3 * dt));
+    camera.lookAt(game.cam.look);
+  } else if (game.state === State.PLAYING || game.state === State.OVER) {
+    const cam = game.cam, p = game.player;
+    if (cam.mode === 'follow') {
+      camera.up.set(0, 1, 0);
+      const desiredYaw = p.heading + Math.PI + cam.yawOffset;
+      if (!cam.initialized) cam.yaw = desiredYaw;
+      cam.yaw = lerpAngle(cam.yaw, desiredYaw, 1 - Math.exp(-5.5 * dt));
+      // 편성이 길어질수록(황금 객차가 붙을수록) 카메라를 뒤로 더 물러나게 해서 전체 편성이 보이게 한다
+      const totalDist = cam.dist + consistRear() * 1.12 + 4;
+      const horiz = totalDist * Math.cos(cam.pitch);
+      const vert = totalDist * Math.sin(cam.pitch);
+      _v2.set(p.x + Math.sin(cam.yaw) * horiz, TRACK_Y + vert + 3.5, p.z + Math.cos(cam.yaw) * horiz);
+      const ahead = 12 + totalDist * 0.18;
+      _v3.set(p.x + Math.sin(p.heading) * ahead, TRACK_Y + 6, p.z + Math.cos(p.heading) * ahead);
+      if (!cam.initialized) {
+        camera.position.copy(_v2);
+        cam.look.copy(_v3);
+      } else {
+        camera.position.lerp(_v2, 1 - Math.exp(-8 * dt));
+        cam.look.lerp(_v3, 1 - Math.exp(-8 * dt));
+      }
+      camera.lookAt(cam.look);
+    } else {
+      // 탑뷰(오버뷰): 북쪽(-Z)이 화면 위로 오는 고각 시점
+      camera.up.set(0, 0, -1);
+      const h = cam.topHeight;
+      _v2.set(p.x, h, p.z + h * 0.13);
+      _v3.set(p.x, TRACK_Y, p.z);
+      if (!cam.initialized) {
+        camera.position.copy(_v2);
+        cam.look.copy(_v3);
+      } else {
+        camera.position.lerp(_v2, 1 - Math.exp(-6 * dt));
+        cam.look.lerp(_v3, 1 - Math.exp(-6 * dt));
+      }
+      camera.lookAt(cam.look);
+    }
+    cam.initialized = true;
+  }
+  camera.updateMatrixWorld();
+  camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+}
+
+function updateSunShadow() {
+  let fx, fz;
+  if (game.state === State.MENU) { fx = MENU_FOCUS.x; fz = MENU_FOCUS.z; }
+  else { fx = game.player.x; fz = game.player.z; }
+  sun.target.position.set(fx, 0, fz);
+  sun.position.set(fx + SUN_OFFSET.x, SUN_OFFSET.y, fz + SUN_OFFSET.z);
+  sun.target.updateMatrixWorld();
+  sun.updateMatrixWorld();
+  if (skyDome) skyDome.position.copy(camera.position);
+}
+
+// ============================================================================
+// 9. HUD · 3D LABELS · OVERLAYS
+// ============================================================================
+const ui = {};
+function initUi() {
+  ui.overlay = document.getElementById('overlay');
+  ui.kicker = document.getElementById('ovKicker');
+  ui.title = document.getElementById('ovTitle');
+  ui.sub = document.getElementById('ovSub');
+  ui.resultGrid = document.getElementById('resultGrid');
+  ui.resTime = document.getElementById('resTime');
+  ui.resCars = document.getElementById('resCars');
+  ui.resSwitch = document.getElementById('resSwitch');
+  ui.resBest = document.getElementById('resBest');
+  ui.btnStart = document.getElementById('btnStart');
+  ui.btnView = document.getElementById('btnView');
+  ui.btnFwd = document.getElementById('btnFwd');
+  ui.btnBack = document.getElementById('btnBack');
+  ui.btnBoost = document.getElementById('btnBoost');
+  ui.btnSwitch = document.getElementById('btnSwitch');
+  ui.trainCards = Array.from(document.querySelectorAll('.train-card'));
+  ui.trainBadge = document.getElementById('trainBadge');
+  ui.hudTime = document.getElementById('hudTime');
+  ui.hudSpeed = document.getElementById('hudSpeed');
+  ui.hudCars = document.getElementById('hudCars');
+  ui.slots = Array.from(document.querySelectorAll('.slot'));
+  ui.hudChaser = document.getElementById('hudChaser');
+  ui.fuelLabel = document.getElementById('fuelLabel');
+  ui.fuelFill = document.getElementById('fuelFill');
+  ui.boostLabel = document.getElementById('boostLabel');
+  ui.boostFill = document.getElementById('boostFill');
+  ui.toast = document.getElementById('toast');
+  ui.labels = {
+    near: document.getElementById('lblNear'),
+    gold: document.getElementById('lblGold'),
+    junction: document.getElementById('lblJunction'),
+    major: [0, 1, 2, 3, 4, 5].map((i) => document.getElementById('lblMajor' + i))
+  };
+  ui.branchLabels = Array.from({ length: 8 }, (_, i) => document.getElementById('lblBr' + i));
+  ui.branchHud = document.getElementById('branchHud');
+}
+function showToast(text) {
+  if (!ui.toast) return;
+  ui.toast.textContent = text;
+  ui.toast.classList.add('show');
+  toastTimer = 2.4;
+}
+let toastTimer = 0;
+
+function selectTrain(id) {
+  if (!TRAINS[id]) return;
+  game.selectedTrain = id;
+  safeStorageSet(CONFIG.storageTrainKey, id);
+  ui.trainCards.forEach((el) => el.classList.toggle('selected', el.dataset.train === id));
+  updateBadge();
+}
+function updateBadge() {
+  const spec = TRAINS[game.selectedTrain];
+  ui.trainBadge.textContent = spec.name;
+  ui.trainBadge.classList.toggle('srt', spec.id === 'srt');
+}
+
+function syncHud() {
+  const p = game.player, spec = TRAINS[game.selectedTrain];
+  ui.hudTime.textContent = formatTime(game.elapsedSec);
+  ui.hudSpeed.textContent = Math.round(Math.abs(p.velocity) / SPEED_SCALE) + ' km/h';
+  const fuelPct = Math.round((game.fuel / spec.fuelMax) * 100);
+  ui.fuelLabel.textContent = fuelPct <= 0 ? '연료 고갈! 비상 저속 주행' : `연료 ${fuelPct}% · ${spec.name}`;
+  ui.fuelFill.style.width = clamp(fuelPct, 0, 100) + '%';
+  ui.fuelFill.classList.toggle('low', fuelPct <= 25);
+  const bPct = Math.round(game.boostEnergy);
+  ui.boostFill.style.width = clamp(bPct, 0, 100) + '%';
+  ui.boostLabel.textContent = `부스터 ${bPct}%`;
+  ui.hudCars.textContent = `${game.collectedCars} / ${CONFIG.targetCars}`;
+  for (let i = 0; i < ui.slots.length; i++) ui.slots[i].classList.toggle('filled', i < game.collectedCars);
+  const d = game.minChaserDist;
+  if (!isFinite(d)) { ui.hudChaser.textContent = '추격 열차 여유'; ui.hudChaser.className = 'chip chaser safe'; }
+  else if (d <= 70) { ui.hudChaser.textContent = '⚠ 추격 열차 위험!'; ui.hudChaser.className = 'chip chaser danger'; }
+  else if (d <= 160) { ui.hudChaser.textContent = '추격 열차 접근 중'; ui.hudChaser.className = 'chip chaser warn'; }
+  else { ui.hudChaser.textContent = '추격 열차 여유'; ui.hudChaser.className = 'chip chaser safe'; }
+}
+
+let _nearestTimer = 0, _nearestNode = null;
+const _pv = new THREE.Vector3();
+function placeLabel(el, x, y, z, clampToScreen, minTop) {
+  _pv.set(x, y, z).project(camera);
+  let sx = (_pv.x * 0.5 + 0.5) * W;
+  let sy = (-_pv.y * 0.5 + 0.5) * H;
+  const behind = _pv.z > 1;
+  if (behind) { sx = W - sx; sy = H - sy; }
+  let clamped = behind;
+  if (clampToScreen) {
+    const mx = 120, my = 112;
+    if (sx < mx) { sx = mx; clamped = true; } else if (sx > W - mx) { sx = W - mx; clamped = true; }
+    if (sy < my) { sy = my; clamped = true; } else if (sy > H - 150) { sy = H - 150; clamped = true; }
+  }
+  const onScreen = !behind && sx >= 0 && sx <= W && sy >= 0 && sy <= H;
+  if (!clampToScreen && !onScreen) { el.style.display = 'none'; return; }
+  if (minTop && sy < minTop) sy = minTop;   // 상단 HUD·토스트 영역에 가리지 않게
+  el.style.display = 'block';
+  el.style.left = sx.toFixed(1) + 'px';
+  el.style.top = sy.toFixed(1) + 'px';
+}
+function updateLabels(dt) {
+  if (!game.graph || game.state === State.MENU) return;
+  const g = game.graph, p = game.player;
+  _nearestTimer -= dt;
+  if (_nearestTimer <= 0) {
+    _nearestTimer = 0.15;
+    let best = null, bd = Infinity;
+    for (const n of g.nodes) {
+      const d = (n.x - p.x) * (n.x - p.x) + (n.z - p.z) * (n.z - p.z);
+      if (d < bd) { bd = d; best = n; }
+    }
+    _nearestNode = best;
+  }
+  // 1) 가까운 역
+  if (_nearestNode) {
+    ui.labels.near.textContent = '🚉 ' + _nearestNode.label;
+    placeLabel(ui.labels.near, _nearestNode.x, TRACK_Y + 28, _nearestNode.z, false);
+  }
+  // 2) 목적지 = 황금 열차량 역 (화면 밖이면 가장자리에 고정)
+  const tgt = game.carPickupNode;
+  if (tgt && game.state === State.PLAYING) {
+    const d = Math.hypot(tgt.x - p.x, tgt.z - p.z);
+    ui.labels.gold.textContent = `★ 황금 열차량 · ${tgt.label} · ${Math.round(d)}`;
+    placeLabel(ui.labels.gold, tgt.x, TRACK_Y + 150, tgt.z, true);
+  } else {
+    ui.labels.gold.style.display = 'none';
+  }
+  // 3) 다가오는 분기역 + 후보 선로 이름표(3D 화살표 머리 위)
+  const up = game.state === State.PLAYING ? (game.upcoming || null) : null;
+  if (up) {
+    const node = g.nodes[up.nodeId];
+    ui.labels.junction.textContent = `🔀 ${node.label} 분기 · Q 전환 (${up.index + 1}/${up.options.length})` + (up.hop > 0 ? ` · ${up.hop}정거장 앞` : '');
+    placeLabel(ui.labels.junction, node.x, TRACK_Y + 46, node.z, false, W <= 860 ? 184 : 140);
+  } else ui.labels.junction.style.display = 'none';
+  updateBranchLabels(up);
+  // 4) 주변 주요 역·환승역 이름
+  const cands = [];
+  for (const n of g.nodes) {
+    if (n === _nearestNode || (tgt && n.id === tgt.id) || (up && n.id === up.nodeId)) continue;
+    if (up && up.options.some((o) => o.to === n.id)) continue;
+    if (!(MAJOR_STATION_NAMES.has(n.label) || n.isJunction)) continue;
+    const d2 = (n.x - p.x) * (n.x - p.x) + (n.z - p.z) * (n.z - p.z);
+    if (d2 < 310 * 310) cands.push([d2, n]);
+  }
+  cands.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < ui.labels.major.length; i++) {
+    const el = ui.labels.major[i];
+    if (i < cands.length) {
+      const n = cands[i][1];
+      el.textContent = n.label;
+      placeLabel(el, n.x, TRACK_Y + 18, n.z, false);
+    } else el.style.display = 'none';
+  }
+}
+
+function showResultOverlay(kind) {
+  document.body.classList.add('in-menu');
+  ui.overlay.classList.remove('hidden');
+  if (kind === 'win') {
+    ui.kicker.textContent = 'MISSION COMPLETE · VICTORY';
+    ui.title.innerHTML = '승리! <span>황금 열차량 5량</span> 확보';
+    ui.sub.textContent = `${TRAINS[game.selectedTrain].name} 편성으로 추격을 뿌리치고 모든 황금 열차량을 연결했습니다!`;
+  } else {
+    ui.kicker.textContent = 'GAME OVER';
+    ui.title.innerHTML = '추격 열차에 <span>붙잡혔다</span>';
+    ui.sub.textContent = '다시 출발해 빛나는 황금 열차량 5량을 모아 보세요.';
+  }
+  ui.resultGrid.classList.remove('hidden');
+  ui.resTime.textContent = formatTime(game.elapsedSec);
+  ui.resCars.textContent = `${game.collectedCars}/5`;
+  ui.resSwitch.textContent = `${game.switchCount}회`;
+  ui.resBest.textContent = game.bestSec > 0 ? formatTime(game.bestSec) : '--';
+  ui.btnStart.textContent = '다시 도전하기 ▶';
+  updateBadge();
+  ui.trainCards.forEach((el) => el.classList.toggle('selected', el.dataset.train === game.selectedTrain));
+}
+
+function startGame() {
+  resetWorld();
+  game.state = State.PLAYING;
+  toastTimer = 0;
+  ui.toast.classList.remove('show');
+  ui.overlay.classList.add('hidden');
+  document.body.classList.remove('in-menu');
+  updateBadge();
+  syncHud();
+  showToast(`🚄 ${TRAINS[game.selectedTrain].name} 출발! 황금 열차량 5량을 모아라`);
+  layoutMinimap();
+}
+
+// ============================================================================
+// 9.5 MINIMAP — 우측 상단 실시간 2D 미니맵 (Canvas)
+//   · 정적 배경(서울 경계·한강·427개 노선·350역)은 오프스크린 캔버스에 1회만 캐싱
+//   · 매 프레임: 캐시 배경 1회 drawImage + 내 열차 화살표 · 추격 열차 · 황금 열차량 ·
+//     다가오는 분기(선택 시안 / 후보 주황)만 다시 그린다.
+//   · 좌표: 미니맵은 2D 지도 좌표(mx, my) = 3D 월드(x + WORLD.ox, z + WORLD.oy) 그대로.
+// ============================================================================
+const MM = {
+  rect: { x0: 110, y0: 85, x1: 2690, y1: 2195 },   // 지도 좌표 기준 서울 전체 범위 (2580×2110)
+  aspect: 2580 / 2110,                            // 캔버스 비율(CSS aspect-ratio 와 동일)
+  bgScale: 0.5,                                   // 배경 캐시 해상도 (1290×1055)
+  nearHalfW: 430,                                 // '주변' 모드 가로 반폭(지도 단위 → 860×704)
+  bg: null, canvas: null, ctx: null,
+  cssW: 0, cssH: 0, dpr: 1,
+  mode: 'all', zoom: 0,                           // zoom: 0=전체, 1=주변 (부드럽게 보간)
+  view: { vx0: 0, vy0: 0, vw: 0, vh: 0 }
+};
+const MM_KTX_FILL = '#1c6fd6', MM_SRT_FILL = '#a3286b';
+const MM_SEL = '#38bdf8', MM_OTH = '#ff9d2e', MM_GOLD = '#fde047', MM_CHASER = '#ef4444';
+function mmMapX(worldX) { return worldX + WORLD.ox; }   // 3D 월드 → 2D 지도 좌표
+function mmMapY(worldZ) { return worldZ + WORLD.oy; }
+
+// 정적 배경을 한 번만 그려 오프스크린 캔버스에 캐싱한다.
+function buildMinimapBackground() {
+  const r = MM.rect, s = MM.bgScale;
+  const c = document.createElement('canvas');
+  c.width = Math.round((r.x1 - r.x0) * s);
+  c.height = Math.round((r.y1 - r.y0) * s);
+  const g = c.getContext('2d');
+  g.setTransform(s, 0, 0, s, -r.x0 * s, -r.y0 * s);   // 이후 지도 좌표 그대로 그린다
+  g.lineJoin = 'round'; g.lineCap = 'round';
+
+  // 1) 서울특별시 경계 영역
+  const poly = KOREA_PROVINCES[0].polys[0];
+  g.beginPath();
+  for (let i = 0; i < poly.length; i++) { const x = poly[i][0], y = poly[i][1]; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+  g.closePath();
+  g.fillStyle = 'rgba(58, 74, 98, 0.72)';
+  g.fill();
+
+  // 2) 한강 (강폭 44)
+  g.beginPath();
+  for (let i = 0; i < HAN_RIVER.length; i++) { const x = HAN_RIVER[i][0], y = HAN_RIVER[i][1]; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+  g.strokeStyle = 'rgba(37, 99, 235, 0.55)'; g.lineWidth = 46; g.stroke();
+  g.strokeStyle = 'rgba(125, 211, 252, 0.42)'; g.lineWidth = 16; g.stroke();
+
+  // 3) 지하철 427구간 — 어두운 밑선(가독성) 뒤에 노선별 실제 색상
+  const byColor = new Map();
+  for (const [aName, bName, color] of RAIL_EDGES) {
+    const A = STATIONS[aName], B = STATIONS[bName];
+    if (!A || !B) continue;
+    if (!byColor.has(color)) byColor.set(color, []);
+    byColor.get(color).push([A, B]);
+  }
+  g.beginPath();
+  for (const segs of byColor.values()) for (const [A, B] of segs) { g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); }
+  g.strokeStyle = 'rgba(4, 9, 20, 0.9)'; g.lineWidth = 17; g.stroke();
+  for (const [color, segs] of byColor) {
+    g.beginPath();
+    for (const [A, B] of segs) { g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); }
+    g.strokeStyle = color; g.lineWidth = 9.5; g.stroke();
+  }
+
+  // 4) 역 점
+  g.fillStyle = 'rgba(241, 245, 249, 0.62)';
+  for (const name in STATIONS) {
+    const p = STATIONS[name];
+    g.beginPath(); g.arc(p[0], p[1], 4.2, 0, Math.PI * 2); g.fill();
+  }
+
+  // 5) 서울시 경계선
+  g.beginPath();
+  for (let i = 0; i < poly.length; i++) { const x = poly[i][0], y = poly[i][1]; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+  g.closePath();
+  g.strokeStyle = 'rgba(226, 232, 240, 0.55)'; g.lineWidth = 5; g.stroke();
+
+  MM.bg = c;
+}
+
+function layoutMinimap() {
+  if (!ui.minimap || !MM.canvas) return;
+  // 상단 HUD(.hud-top) 바로 아래에 붙인다 — 모바일에서 줄바꿈돼도 겹치지 않음
+  const topEl = document.querySelector('.hud-top');
+  if (topEl) {
+    let top = Math.ceil(topEl.getBoundingClientRect().bottom + 8);
+    // 모바일(≤860px)은 토스트가 top:132px 에 뜨므로 겹치지 않게 그 아래로 내린다
+    if (window.innerWidth <= 860) top = Math.max(top, 178);
+    ui.minimap.style.top = Math.max(48, top) + 'px';
+  }
+  const rect = MM.canvas.getBoundingClientRect();
+  if (rect.width < 2 || rect.height < 2) return;
+  MM.cssW = rect.width; MM.cssH = rect.height;
+  MM.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = Math.round(rect.width * MM.dpr), ch = Math.round(rect.height * MM.dpr);
+  if (MM.canvas.width !== cw || MM.canvas.height !== ch) { MM.canvas.width = cw; MM.canvas.height = ch; }
+}
+
+function setMinimapMode(mode) {
+  MM.mode = mode === 'near' ? 'near' : 'all';
+  if (ui.mmTabs) ui.mmTabs.forEach((el) => {
+    const on = el.dataset.mmMode === MM.mode;
+    el.classList.toggle('on', on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function initMinimap() {
+  MM.canvas = document.getElementById('mmCanvas');
+  if (!MM.canvas) return;
+  MM.ctx = MM.canvas.getContext('2d');
+  ui.minimap = document.getElementById('minimap');
+  ui.mmStation = document.getElementById('mmStation');
+  ui.mmTabs = Array.from(document.querySelectorAll('.mm-tab'));
+  ui.mmTabs.forEach((el) => el.addEventListener('click', () => setMinimapMode(el.dataset.mmMode)));
+  buildMinimapBackground();
+  setMinimapMode(MM.mode);
+  layoutMinimap();
+}
+
+// 별(황금 마커) 경로
+function mmStarPath(ctx, cx, cy, ro, ri, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 === 0 ? ro : ri;
+    const a = rot + (i * Math.PI) / 5 - Math.PI / 2;
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function updateMinimap(dt, time) {
+  if (!MM.ctx || !game || game.state === State.MENU) return;
+  if (MM.cssW < 2) layoutMinimap();
+  const ctx = MM.ctx, cw = MM.canvas.width, ch = MM.canvas.height, dpr = MM.dpr;
+  if (cw < 2 || ch < 2) return;
+
+  // 1) 시점(전체 ↔ 주변) 보간 + 현재 보이는 지도 영역 계산
+  const target = MM.mode === 'near' ? 1 : 0;
+  MM.zoom += (target - MM.zoom) * Math.min(1, dt * 10);
+  if (Math.abs(target - MM.zoom) < 0.002) MM.zoom = target;
+  const z = MM.zoom, r = MM.rect;
+  const aspect = MM.aspect;
+  const rectW = r.x1 - r.x0, rectH = r.y1 - r.y0;
+  const fullW = Math.max(rectW, rectH * aspect), fullH = fullW / aspect;
+  const nearW = MM.nearHalfW * 2, nearH = nearW / aspect;
+  const vw = fullW + (nearW - fullW) * z, vh = fullH + (nearH - fullH) * z;
+  const p = game.player;
+  const pmx = mmMapX(p.x), pmy = mmMapY(p.z);
+  const cxFull = (r.x0 + r.x1) / 2, cyFull = (r.y0 + r.y1) / 2;
+  const cxNear = clamp(pmx, r.x0 + nearW / 2, r.x1 - nearW / 2);
+  const cyNear = clamp(pmy, r.y0 + nearH / 2, r.y1 - nearH / 2);
+  let vx0 = clamp((cxFull + (cxNear - cxFull) * z) - vw / 2, r.x0, r.x1 - vw);
+  let vy0 = clamp((cyFull + (cyNear - cyFull) * z) - vh / 2, r.y0, r.y1 - vh);
+  MM.view.vx0 = vx0; MM.view.vy0 = vy0; MM.view.vw = vw; MM.view.vh = vh;
+  const k = cw / vw;                                   // 기기 픽셀 / 지도 단위
+  const tx = (mx) => (mx - vx0) * k, ty = (my) => (my - vy0) * k;
+  const inView = (x, y, m) => x >= m && x <= cw - m && y >= m && y <= ch - m;
+  const clampPt = (x, y, m) => [clamp(x, m, cw - m), clamp(y, m, ch - m)];
+
+  // 2) 캐시된 정적 배경 (한 번의 drawImage)
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.imageSmoothingEnabled = true;
+  const s = MM.bgScale;
+  ctx.drawImage(MM.bg, (vx0 - r.x0) * s, (vy0 - r.y0) * s, vw * s, vh * s, 0, 0, cw, ch);
+
+  const g = game.graph;
+  const playing = game.state === State.PLAYING;
+
+  // 3) 다가오는 분기: 진행 경로(시안 점선) + 후보 선로 화살표(선택 시안 / 후보 주황) + 분기역 링
+  const up = playing ? game.upcoming : null;
+  if (up && g) {
+    const node = g.nodes[up.nodeId];
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // 지금 타고 가는 길 → 분기역
+    ctx.beginPath();
+    ctx.moveTo(tx(pmx), ty(pmy));
+    for (const id of up.path) { const n = g.nodes[id]; ctx.lineTo(tx(n.mx), ty(n.my)); }
+    ctx.setLineDash([4 * dpr, 3 * dpr]);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.8)'; ctx.lineWidth = 1.6 * dpr; ctx.stroke();
+    ctx.setLineDash([]);
+    // 후보 선로들
+    const bx = tx(node.mx), by = ty(node.my);
+    for (let i = 0; i < up.options.length; i++) {
+      const o = up.options[i], isSel = i === up.index;
+      const lenPx = Math.max(Math.min(o.len, 90) * k, (isSel ? 15 : 11) * dpr);
+      const x2 = bx + o.ux * lenPx, y2 = by + o.uz * lenPx;
+      const col = isSel ? MM_SEL : MM_OTH;
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = (isSel ? 2.6 : 1.7) * dpr;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(x2, y2); ctx.stroke();
+      const ang = Math.atan2(o.uz, o.ux), hs = (isSel ? 5.2 : 4.2) * dpr;
+      ctx.beginPath();
+      ctx.moveTo(x2 + Math.cos(ang) * hs, y2 + Math.sin(ang) * hs);
+      ctx.lineTo(x2 + Math.cos(ang + 2.45) * hs, y2 + Math.sin(ang + 2.45) * hs);
+      ctx.lineTo(x2 + Math.cos(ang - 2.45) * hs, y2 + Math.sin(ang - 2.45) * hs);
+      ctx.closePath(); ctx.fill();
+    }
+    // 분기역 링 (+ Q 펄스)
+    const beat = 0.5 + 0.5 * Math.sin(time * 5.2);
+    const pr = game.branchPulse;
+    if (pr > 0.01) {
+      ctx.beginPath(); ctx.arc(bx, by, (7 + 9 * (1 - pr)) * dpr, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(125, 211, 252, ${(0.85 * pr).toFixed(3)})`; ctx.lineWidth = 2 * dpr; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(bx, by, (4.0 + 0.8 * beat) * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.42)'; ctx.fill();
+    ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.6 * dpr; ctx.stroke();
+  }
+
+  // 4) 황금 열차량 픽업 위치 — 펄스 금색 별 (주변 모드에서 화면 밖이면 가장자리에 고정)
+  if (playing && game.carPickupNode) {
+    const tgt = game.carPickupNode;
+    let gx = tx(tgt.mx), gy = ty(tgt.my);
+    const margin = 9 * dpr;
+    if (!inView(gx, gy, margin)) { const c = clampPt(gx, gy, margin); gx = c[0]; gy = c[1]; }
+    const pulse = 0.5 + 0.5 * Math.sin(time * 6);
+    const gr = (10 + 5 * pulse) * dpr;
+    const grd = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    grd.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+    grd.addColorStop(0.4, 'rgba(251, 191, 36, 0.5)');
+    grd.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+    mmStarPath(ctx, gx, gy, (5.3 + 1.2 * pulse) * dpr, (2.3 + 0.5 * pulse) * dpr, time * 0.6);
+    ctx.fillStyle = MM_GOLD; ctx.fill();
+    ctx.lineWidth = 1.2 * dpr; ctx.strokeStyle = '#7c2d12'; ctx.stroke();
+  }
+
+  // 5) 추격 열차 2대 — 빨간 점
+  if (g && game.chasers && game.chasers.length) {
+    for (const c of game.chasers) {
+      let x = tx(mmMapX(c.x)), y = ty(mmMapY(c.z));
+      const margin = 5 * dpr;
+      if (!inView(x, y, margin)) { const q = clampPt(x, y, margin); x = q[0]; y = q[1]; }
+      const rr = 3.4 * dpr;
+      ctx.beginPath(); ctx.arc(x, y, rr + 1.5 * dpr, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(5, 8, 18, 0.9)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2);
+      ctx.fillStyle = MM_CHASER; ctx.fill();
+      ctx.lineWidth = 1.1 * dpr; ctx.strokeStyle = '#fecaca'; ctx.stroke();
+    }
+  }
+
+  // 6) 내 열차 — 진행 방향 화살표 (KTX 블루 / SRT 버건디 + 시안 테두리)
+  {
+    const px = tx(pmx), py = ty(pmy);
+    const ang = Math.atan2(Math.cos(p.heading), Math.sin(p.heading));   // 지도 +y = 남쪽
+    ctx.beginPath(); ctx.arc(px, py, 7.5 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)'; ctx.fill();
+    ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+    const L = 8.2 * dpr, Wd = 5.2 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(L, 0); ctx.lineTo(-L * 0.72, Wd); ctx.lineTo(-L * 0.3, 0); ctx.lineTo(-L * 0.72, -Wd);
+    ctx.closePath();
+    ctx.fillStyle = game.selectedTrain === 'srt' ? MM_SRT_FILL : MM_KTX_FILL; ctx.fill();
+    ctx.lineWidth = 1.7 * dpr; ctx.strokeStyle = '#7dd3fc'; ctx.stroke();
+    ctx.restore();
+  }
+
+  // 7) 헤더: 현재역 이름
+  if (ui.mmStation) {
+    const near = _nearestNode;
+    const txt = near ? ('🚉 ' + near.label) : '🚉 —';
+    if (ui.mmStation.textContent !== txt) ui.mmStation.textContent = txt;
+  }
+}
+
+// ============================================================================
+// 10. INPUT
+// ============================================================================
+function bindHold(el, onDown, onUp) {
+  if (!el) return;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    el.classList.add('held');
+    onDown();
+  });
+  const end = () => { el.classList.remove('held'); onUp(); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
+}
+
+function bindInput() {
+  ui.btnStart.addEventListener('click', startGame);
+  ui.trainCards.forEach((el) => el.addEventListener('click', () => selectTrain(el.dataset.train)));
+  ui.btnView.addEventListener('click', toggleView);
+  ui.btnSwitch.addEventListener('click', () => toggleNextJunction(1));
+  bindHold(ui.btnFwd, () => { game.input.throttle = true; }, () => { game.input.throttle = false; });
+  bindHold(ui.btnBack, () => { game.input.brake = true; }, () => { game.input.brake = false; });
+  bindHold(ui.btnBoost, () => { game.input.boost = true; }, () => { game.input.boost = false; });
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (code === 'Space' || code === 'KeyW' || code === 'KeyS' || code === 'KeyQ' || code === 'KeyV' || code === 'KeyC' || code === 'ArrowUp' || code === 'ArrowDown') e.preventDefault();
+    if (e.repeat) return;
+    if (game.state !== State.PLAYING) {
+      if (code === 'Enter' && !ui.btnStart.disabled) { /* 오버레이에서는 버튼 클릭으로 시작 */ }
+      return;
+    }
+    if (code === 'KeyW' || code === 'ArrowUp') game.input.throttle = true;
+    else if (code === 'KeyS' || code === 'ArrowDown') game.input.brake = true;
+    else if (code === 'Space') game.input.boost = true;
+    else if (code === 'KeyQ') toggleNextJunction(e.shiftKey ? -1 : 1);
+    else if (code === 'KeyV' || code === 'KeyC') toggleView();
+  });
+  window.addEventListener('keyup', (e) => {
+    const code = e.code;
+    if (code === 'KeyW' || code === 'ArrowUp') game.input.throttle = false;
+    else if (code === 'KeyS' || code === 'ArrowDown') game.input.brake = false;
+    else if (code === 'Space') game.input.boost = false;
+  });
+  window.addEventListener('blur', () => {
+    game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+  });
+
+  // 캔버스 드래그(회전)·핀치·휠(줌)
+  const canvas = document.getElementById('scene');
+  const pointers = new Map();
+  let lastPinch = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    lastPinch = 0;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (game.state !== State.PLAYING) return;
+    const cam = game.cam;
+    if (cam.mode === 'follow') {
+      if (pointers.size === 1) {
+        cam.yawOffset -= dx * 0.0055;
+        cam.pitch = clamp(cam.pitch + dy * 0.004, 0.1, 1.3);
+      } else if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinch > 0 && d > 0) cam.dist = clamp(cam.dist * (lastPinch / d), 22, 150);
+        lastPinch = d;
+      }
+    } else if (pointers.size === 2) {
+      const pts = Array.from(pointers.values());
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (lastPinch > 0 && d > 0) cam.topHeight = clamp(cam.topHeight * (lastPinch / d), 120, 720);
+      lastPinch = d;
+    }
+  });
+  const endPointer = (e) => { pointers.delete(e.pointerId); lastPinch = 0; };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (game.state !== State.PLAYING) return;
+    const k = Math.exp(e.deltaY * 0.0012);
+    if (game.cam.mode === 'follow') game.cam.dist = clamp(game.cam.dist * k, 22, 150);
+    else game.cam.topHeight = clamp(game.cam.topHeight * k, 120, 720);
+  }, { passive: false });
+
+  window.addEventListener('resize', () => {
+    W = window.innerWidth; H = window.innerHeight;
+    camera.aspect = W / H;
+    camera.updateProjectionMatrix();
+    renderer.setSize(W, H);
+    layoutMinimap();
+  });
+}
+
+// ============================================================================
+// 11. BOOT & MAIN LOOP
+// ============================================================================
+let lastFrameMs = 0;
+function animate(nowMs) {
+  requestAnimationFrame(animate);
+  const now = typeof nowMs === 'number' ? nowMs : performance.now();
+  const dt = clamp((now - lastFrameMs) / 1000 || 0.016, 0.001, 0.05);
+  lastFrameMs = now;
+  const time = now / 1000;
+
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) ui.toast.classList.remove('show');
+  }
+  if (game.state === State.PLAYING) updatePlaying(dt);
+
+  waterUniforms.uTime.value = time;
+  animateMarker(time);
+  updateSparkles(dt);
+  updateChaserMeshes(time);
+  updateCamera(dt, time);
+  updateSunShadow();
+  updateBranchViz(dt, time);
+  updateLabels(dt);
+  syncBranchHud(false);
+  if (game.state === State.PLAYING) syncHud();
+  updateMinimap(dt, time);
+  renderer.render(scene, camera);
+}
+
+function boot() {
+  initRenderer();
+  initSkyAndLights();
+  staticGraph = buildMetroGraph();
+  buildWorld();
+  GLOW_TEX = makeGlowTexture();
+  markerGroup = createGoldenMarker();
+  scene.add(markerGroup);
+
+  game = createGameState();
+  initUi();
+  bindInput();
+  initMinimap();
+  updateBadge();
+  selectTrain(game.selectedTrain);
+  document.body.classList.add('in-menu');
+
+  // 시작 화면 카메라 초기 위치 (여의도 국회의사당·한강을 도는 궤도)
+  camera.position.set(MENU_FOCUS.x + Math.sin(0.5) * 300, 150, MENU_FOCUS.z + Math.cos(0.5) * 300);
+  game.cam.look.copy(MENU_FOCUS);
+  camera.lookAt(MENU_FOCUS);
+
+  // 검증용 디버그 훅 (다른 AI가 콘솔에서 조작·확인할 때 사용)
+  window.__train3d = {
+    get game() { return game; },
+    start: startGame,
+    selectTrain,
+    setInput(name, value) { if (name in game.input) game.input[name] = !!value; },
+    toggleView,
+    toggleJunction() { toggleNextJunction(1); },
+    // 검증용: 현재 다가오는 분기 상태(후보 선로·선택·HUD·이름표)
+    branch() {
+      const up = game.state === State.PLAYING ? getUpcomingBranch() : null;
+      if (!up) return null;
+      const g = game.graph;
+      return {
+        node: g.nodes[up.nodeId].label, prev: g.nodes[up.prevId].label, hop: up.hop,
+        index: up.index, count: up.options.length, chosenByQ: up.chosenByQ,
+        selected: g.nodes[up.selected.to].label, options: up.options.map((o) => g.nodes[o.to].label),
+        hud: ui.branchHud && !ui.branchHud.classList.contains('hidden') ? ui.branchHud.innerText : '',
+        labels: ui.branchLabels.filter((el) => el.style.display !== 'none').map((el) => el.textContent),
+        viz: !!branchVizGroup && branchVizGroup.visible
+      };
+    },
+    // 검증용: 플레이어를 특정 구간(from→to, t 0~1)으로 옮긴다
+    debugTeleport(fromLabel, toLabel, t) {
+      if (!game.graph) return false;
+      const g = game.graph;
+      const a = g.idByName.get(fromLabel), b = g.idByName.get(toLabel);
+      if (a === undefined || b === undefined) return false;
+      const p = game.player; p.from = a; p.to = b; p.t = t === undefined ? 0 : t; p.velocity = 0;
+      computeTrainPos(p);
+      game.branchChoices.clear();
+      game.distFieldTimer = 0;
+      initTrail();
+      return true;
+    },
+    debugCollect() { if (game.state === State.PLAYING && game.carPickupNode) gainCar(game.carPickupNode); },
+    // 검증용: 미니맵 상태(모드·확대·카드/캔버스 영역·각 마커의 캔버스 픽셀 좌표)
+    minimap() {
+      const rectOf = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
+      const v = MM.view, cw = MM.canvas ? MM.canvas.width : 0, ch = MM.canvas ? MM.canvas.height : 0;
+      const toPx = (mx, my) => (v.vw > 0 && cw > 0) ? [+(((mx - v.vx0) * cw) / v.vw).toFixed(1), +(((my - v.vy0) * ch) / v.vh).toFixed(1)] : null;
+      const p = game.player, up = game.state === State.PLAYING ? game.upcoming : null;
+      const g = game.graph;
+      return {
+        mode: MM.mode, zoom: +MM.zoom.toFixed(3), dpr: MM.dpr, cssW: Math.round(MM.cssW), cssH: Math.round(MM.cssH),
+        bg: MM.bg ? { w: MM.bg.width, h: MM.bg.height } : null,
+        card: rectOf(ui.minimap), canvas: rectOf(MM.canvas), canvasPx: { w: cw, h: ch },
+        view: { vx0: Math.round(v.vx0), vy0: Math.round(v.vy0), vw: Math.round(v.vw), vh: Math.round(v.vh) },
+        station: ui.mmStation ? ui.mmStation.textContent : '',
+        playerPx: g ? toPx(mmMapX(p.x), mmMapY(p.z)) : null,
+        playerHeadingDeg: Math.round(Math.atan2(Math.cos(p.heading), Math.sin(p.heading)) * 180 / Math.PI),
+        goldenPx: (g && game.carPickupNode) ? toPx(game.carPickupNode.mx, game.carPickupNode.my) : null,
+        goldenName: game.carPickupNode ? game.carPickupNode.label : null,
+        chaserPx: g ? game.chasers.map((c) => toPx(mmMapX(c.x), mmMapY(c.z))) : [],
+        branchPx: (g && up) ? toPx(g.nodes[up.nodeId].mx, g.nodes[up.nodeId].my) : null,
+        branchNode: (g && up) ? g.nodes[up.nodeId].label : null,
+        branchIndex: up ? up.index : -1, branchCount: up ? up.options.length : 0,
+        branchSelected: up ? g.nodes[up.selected.to].label : null
+      };
+    },
+    debugTarget(label) {
+      const n = game.graph && game.graph.nodes.find((x) => x.label === label);
+      if (n && game.state === State.PLAYING) setCarPickup(n);
+      return !!n;
+    },
+    info() {
+      return {
+        state: game.state, train: game.selectedTrain, cars: game.collectedCars,
+        fuel: game.fuel, boost: game.boostEnergy, elapsed: game.elapsedSec,
+        player: { x: game.player.x, z: game.player.z, speedKmh: Math.abs(game.player.velocity) / SPEED_SCALE },
+        target: game.carPickupNode ? game.carPickupNode.label : null,
+        chasers: game.chasers.length, vehicles: vehicleMeshes.length, view: game.cam.mode,
+        render: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
+      };
+    }
+  };
+
+  window.__train3dBooted = true;
+  lastFrameMs = performance.now();
+  requestAnimationFrame(animate);
+}
+
+boot();
+</script>
+</body>
+</html>

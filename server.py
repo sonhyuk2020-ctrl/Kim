@@ -20,6 +20,8 @@ Python 3.8+ 표준 라이브러리만 사용합니다. (pip install 불필요)
   GET  /bond/api/refresh       채권앱 강제 갱신
   GET  /portfolio              포트폴리오 — 주식 백테스트 (portfolio/ 정적 + portfolio_core.py)
   GET  /portfolio/api/load     포트폴리오 기본 예시 결과 (기본 캐시)
+  GET  /train3d                기차게임 3D — 서울 지하철 3D 생존 추격전 (train3d/ 정적, Three.js 자체 호스팅)
+  GET  /train3d/three.module.js Three.js r160 ES module (외부 CDN 없이 같은 오리진에서 서빙)
   POST /portfolio/api/backtest 포트폴리오 백테스트 실행
 
 데이터 출처
@@ -1942,6 +1944,13 @@ class Handler(BaseHTTPRequestHandler):
                 import bond_core
                 self._json(bond_core.build_snapshot(force=True))
                 return
+            # ---- 기차게임 3D (/train3d): Three.js 자체 호스팅 + no-store 로 항상 최신 HTML ----
+            if path in ("/train3d", "/train3d/"):
+                self._static("/train3d/index.html", head, cache="no-store, max-age=0")
+                return
+            if path == "/train3d/three.module.js":
+                self._static("/train3d/three.module.js", head, cache="no-cache, max-age=0")
+                return
             if path in ("/portfolio", "/portfolio/"):
                 self._static("/portfolio/index.html", head)
                 return
@@ -1959,7 +1968,7 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc()
             self._error(500, "서버 내부 오류가 발생했습니다. 콘솔 로그를 확인하세요.")
 
-    def _static(self, path, head=False):
+    def _static(self, path, head=False, cache=None):
         if path in ("", "/"):
             path = "/index.html"
         rel = path.lstrip("/")
@@ -1974,7 +1983,9 @@ class Handler(BaseHTTPRequestHandler):
         ctype = CONTENT_TYPES.get(ext, "application/octet-stream")
         with open(full, "rb") as f:
             body = f.read()
-        if ext == ".html":
+        if cache is not None:
+            extra = {"Cache-Control": cache}
+        elif ext == ".html":
             extra = {"Cache-Control": "no-cache"}
         elif ext == ".json":
             extra = {"Cache-Control": "public, max-age=300"}
