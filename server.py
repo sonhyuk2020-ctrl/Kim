@@ -1816,6 +1816,9 @@ WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 WS_MAX_PAYLOAD = 8192          # 클라이언트 프레임 최대 크기(방어)
 WS_IDLE_PING_SEC = 20.0        # 무소식이면 ping
 WS_IDLE_CLOSE_SEC = 45.0       # 이 시간 넘게 아무 것도 없으면 연결 정리
+HJ_STATE_TIMEOUT = 6.0         # 진행 중인 라운드에서 이 시간(초) 넘게 상태가 끊기면 이탈로 간주
+HJ_IDLE_PING_SEC = 12.0        # 유휴 연결에 ping 을 보내는 간격(초)
+HJ_IDLE_DEAD_SEC = 35.0        # 유휴 연결에 데이터·pong 이 이만큼 없으면 정리(초)
 HJ_HIT_RADIUS = 10.0           # 머리잡기 수평(XZ) 충돌 반경 (클라이언트와 동일 상수)
 HJ_TIE_MARGIN = 1.2            # 높이 차이가 이보다 작으면 동률 → 튕겨나감
 HJ_BOUNCE_COOLDOWN = 1.4       # 튕김 직후 재판정 금지(초)
@@ -1971,6 +1974,8 @@ class Train3DClient(object):
         self.state = None
         self.last_state_at = 0.0
         self.last_relay_at = 0.0
+        self.last_msg_at = time.time()
+        self.ping_sent_at = 0.0
         self.connected_at = time.time()
         self.wins = 0
         self.losses = 0
@@ -2012,6 +2017,7 @@ class Train3DRoom(object):
         self.cd_until = 0.0
         self.rematch = set()
         self.created = time.time()
+        self.started_at = 0.0
 
 
 def _hj_code_ok(code):
@@ -2025,10 +2031,13 @@ class Train3DHub(object):
         self.lock = threading.RLock()
         self.rooms = {}
         self.queue = []
+        self.clients = {}
+        self.janitor_started = False
         self.next_id = 1
         self.matches = 0
         self.results = 0
         self.bounces = 0
+        self.watchdog_kicks = 0
 
     # ---- 접속
     def new_client(self, handler):
@@ -2036,13 +2045,66 @@ class Train3DHub(object):
             cid = self.next_id
             self.next_id += 1
         c = Train3DClient(handler, cid)
+        with self.lock:
+            self.clients[cid] = c
+        self._ensure_janitor()
         c.send_json({"type": "hello", "id": cid, "protocol": 1, "game": "train3d-headjump"})
         return c
 
     def disconnect(self, client):
         with self.lock:
+            self.clients.pop(client.id, None)
             self._leave_locked(client, notify_client=False, reason="disconnect")
         client.alive = False
+
+    # ---- 감시 스레드: 진행 중 라운드 상태 타임아웃 + 유휴 ping/pong 정리
+    def _ensure_janitor(self):
+        with self.lock:
+            if self.janitor_started:
+                return
+            self.janitor_started = True
+        t = threading.Thread(target=self._janitor_loop, name="train3d-ws-janitor", daemon=True)
+        t.start()
+
+    def _janitor_loop(self):
+        while True:
+            time.sleep(1.0)
+            try:
+                self.janitor_tick()
+            except Exception:
+                traceback.print_exc()
+
+    def janitor_tick(self, now=None):
+        """Render 앞단 프록시가 클라이언트 close 프레임을 늦게 넘겨도 이탈을 빨리 알아챈다."""
+        now = now or time.time()
+        dead = []
+        with self.lock:
+            for cid, c in list(self.clients.items()):
+                if not c.alive:
+                    self.clients.pop(cid, None)
+                    continue
+                room = c.room
+                if room is not None and room.started and room.result is None:
+                    base = max(c.last_msg_at, room.started_at)
+                    if now - base > HJ_STATE_TIMEOUT:
+                        dead.append((c, 1001, "state timeout"))
+                        continue
+                idle = now - c.last_msg_at
+                if idle > HJ_IDLE_DEAD_SEC:
+                    dead.append((c, 1001, "idle timeout"))
+                elif idle > HJ_IDLE_PING_SEC and now - c.ping_sent_at > HJ_IDLE_PING_SEC:
+                    c.ping_sent_at = now
+                    c.send_raw(_ws_frame(0x9, b"pk"))
+            for c, code, reason in dead:
+                self.watchdog_kicks += 1
+                self.clients.pop(c.id, None)
+                try:
+                    c.send_close(code)
+                except Exception:
+                    pass
+                c.alive = False
+                self._leave_locked(c, notify_client=False, reason=reason)
+        return len(dead)
 
     # ---- 메시지 처리
     def handle(self, client, msg):
@@ -2166,6 +2228,7 @@ class Train3DHub(object):
         """새 라운드를 시작하고 양쪽에 matched/round_start를 보낸다."""
         room.round += 1
         room.started = True
+        room.started_at = time.time()
         room.result = None
         room.cd_until = time.time() + 0.8   # 시작 직후 오판정 방지
         room.rematch = set()
@@ -2176,6 +2239,7 @@ class Train3DHub(object):
             if c is None:
                 continue
             c.state = None
+            c.last_msg_at = time.time()
             opp = room.clients.get(3 - seat)
             c.send_json({
                 "type": kind,
@@ -2296,8 +2360,9 @@ class Train3DHub(object):
 
     def stats(self):
         with self.lock:
-            return {"rooms": len(self.rooms), "queue": len(self.queue),
-                    "matches": self.matches, "results": self.results, "bounces": self.bounces}
+            return {"rooms": len(self.rooms), "queue": len(self.queue), "clients": len(self.clients),
+                    "matches": self.matches, "results": self.results, "bounces": self.bounces,
+                    "watchdog_kicks": self.watchdog_kicks}
 
 
 TRAIN3D_HUB = Train3DHub()
@@ -2550,6 +2615,7 @@ class Handler(BaseHTTPRequestHandler):
                     continue
                 fin, opcode, payload = frame
                 last_data = time.time()
+                client.last_msg_at = last_data
                 if opcode == 0x8:      # close
                     break
                 if opcode == 0x9:      # ping -> pong

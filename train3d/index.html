@@ -2639,7 +2639,7 @@ const HJ = {
   room: null, seat: 1, opponentName: '상대', oppTrainKey: 'srt',
   round: 0, courseName: '',
   p: null, o: null,
-  oppNet: null, netTimer: 0, sentStates: 0, recvStates: 0,
+  oppNet: null, netTimer: 0, netInterval: null, sentStates: 0, recvStates: 0,
   bounceUntil: 0, result: null, rematchRequested: false, oppRematch: false,
   ai: { field: null, fieldTarget: -1, fieldTimer: 0, jumpCooldown: 0, dodgeCooldown: 0, nextJumpTtc: 0.34 },
   beacon: null, now: 0, jumps: 0
@@ -2956,11 +2956,8 @@ function hjOnState(m) {
     o.meshes = [loco, car];
   }
 }
-function hjSendState(dt) {
-  if (!HJ.ws || HJ.ws.readyState !== 1 || HJ.roundState !== 'playing') return;
-  HJ.netTimer -= dt;
-  if (HJ.netTimer > 0) return;
-  HJ.netTimer = 1 / HJ_CFG.stateHz;
+function hjSendStateNow() {
+  if (HJ.mode !== 'online' || HJ.roundState !== 'playing' || !HJ.ws || HJ.ws.readyState !== 1 || !HJ.p) return;
   const p = HJ.p, g = game.graph;
   try {
     HJ.ws.send(JSON.stringify({
@@ -2971,6 +2968,13 @@ function hjSendState(dt) {
     }));
     HJ.sentStates++;
   } catch (e) { /* 연결 끊김은 onclose 가 처리 */ }
+}
+function hjStartNetLoop() {
+  hjStopNetLoop();
+  HJ.netInterval = setInterval(hjSendStateNow, Math.round(1000 / HJ_CFG.stateHz));   // 20Hz — rAF 가 멈춘 백그라운드 탭에서도 계속 전송
+}
+function hjStopNetLoop() {
+  if (HJ.netInterval) { clearInterval(HJ.netInterval); HJ.netInterval = null; }
 }
 
 // ---------------------------------------------------------------------------
@@ -3027,7 +3031,6 @@ function updateHeadjump(dt) {
   hjUpdateOppMarker(dt, HJ.now);
   steepHudUpdate(p, 'headjump');
   if (HJ.mode === 'practice') hjJudgeLocal(p, o);
-  else hjSendState(dt);
 }
 function hjUpdateOppMarker(dt, time) {
   if (!ui.labels || !ui.labels.opp) return;
@@ -3129,6 +3132,7 @@ function hjStartRound(start, starts, seat) {
   if (ui.boostKeyHint) ui.boostKeyHint.textContent = 'Shift';
   updateBadge();
   hjUpdateConsist(HJ.p); hjUpdateConsist(HJ.o);
+  if (HJ.mode === 'online') hjStartNetLoop(); else hjStopNetLoop();
   syncHjHud();
   layoutMinimap();
   showToast(HJ.mode === 'online' ? `⚔ ${HJ.opponentName} 등장! Space 점프 · Shift 부스터` : '🤖 AI 연습 시작! Space 점프로 상대보다 높이 떠라');
@@ -3142,6 +3146,7 @@ function hjHideGameLayers() {
 function hjFinishRound(ev) {
   if (HJ.roundState === 'over') return;
   HJ.roundState = 'over';
+  hjStopNetLoop();
   HJ.result = ev;
   game.state = State.OVER;
   if (HJ.p) { HJ.p.input.throttle = false; HJ.p.input.brake = false; HJ.p.input.boost = false; }
@@ -3172,6 +3177,7 @@ function hjFinishRound(ev) {
 function hjShowNotice(titleText, subText, opts) {
   opts = opts || {};
   HJ.roundState = 'over';
+  hjStopNetLoop();
   game.state = State.OVER;
   hjHideGameLayers();
   ui.hjResKicker.textContent = `ROUND ${HJ.round || 1} · 머리잡기`;
@@ -3393,6 +3399,7 @@ function hjRematch() {
   }
 }
 function hjCleanup() {
+  hjStopNetLoop();
   if (HJ.p && HJ.p.group) { scene.remove(HJ.p.group); disposeObject3D(HJ.p.group); }
   if (HJ.o && HJ.o.group) { scene.remove(HJ.o.group); disposeObject3D(HJ.o.group); }
   HJ.p = null; HJ.o = null; HJ.oppNet = null;
