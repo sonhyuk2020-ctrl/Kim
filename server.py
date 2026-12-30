@@ -22,6 +22,7 @@ Python 3.8+ 표준 라이브러리만 사용합니다. (pip install 불필요)
   GET  /portfolio/api/load     포트폴리오 기본 예시 결과 (기본 캐시)
   GET  /train3d                기차게임 3D — 서울 지하철 3D 생존 추격전 (train3d/ 정적, Three.js 자체 호스팅)
   GET  /train3d/three.module.js Three.js r160 ES module (외부 CDN 없이 같은 오리진에서 서빙)
+  WS   /train3d/ws             기차게임 3D 머리잡기 온라인 1:1 PvP (RFC 6455 WebSocket, 같은 포트·표준 라이브러리)
   POST /portfolio/api/backtest 포트폴리오 백테스트 실행
 
 데이터 출처
@@ -36,14 +37,19 @@ Python 3.8+ 표준 라이브러리만 사용합니다. (pip install 불필요)
 from __future__ import annotations
 
 import argparse
+import base64
 import bisect
 import csv
 import gzip
+import hashlib
 import io
 import json
+import math
 import os
+import random
 import re
 import socket
+import struct
 import sys
 import threading
 import time
@@ -1786,6 +1792,518 @@ def _from_builtin(b, prices, subs, warnings):
 
 
 # ----------------------------------------------------------------------------
+# 기차게임 3D — 머리잡기 온라인 PvP WebSocket (RFC 6455 · 표준 라이브러리만)
+#   GET /train3d/ws + Upgrade: websocket → 같은 ThreadingHTTPServer 포트에서 처리
+#
+#   클라이언트 → 서버 (JSON 텍스트 프레임)
+#     {type:quick_match, name, train}           대기 중인 1명과 자동 매칭
+#     {type:create_room, room, name, train}     방 코드(4~6자리 영문/숫자)로 대기
+#     {type:join_room, room, name, train}       방 코드로 1:1 입장
+#     {type:state, x, z, y, heading, speed, train, jumping, fuel, from, to, t}
+#                                               위치·높이 동기화(약 15~20Hz)
+#     {type:rematch}                            재대결 요청(양쪽 모두 보내면 다음 라운드)
+#     {type:leave} / {type:ping, t}
+#   서버 → 클라이언트
+#     hello · queued · room_created · matched · state(p=1|2) · bounce · match_result ·
+#     rematch_wait · rematch_request · round_start · opponent_left · left · error · pong
+#
+#   서버 판정: 두 기차의 수평(XZ) 거리 ≤ HJ_HIT_RADIUS 이면 y(높이)를 비교한다.
+#     · |y1-y2| ≥ HJ_TIE_MARGIN → 더 높은 기차 승리, 아래 기차 즉사(match_result 브로드캐스트)
+#     · |y1-y2| < HJ_TIE_MARGIN → 동률 튕겨나감(bounce 브로드캐스트 + 재판정 쿨다운)
+# ----------------------------------------------------------------------------
+TRAIN3D_WS_PATH = "/train3d/ws"
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+WS_MAX_PAYLOAD = 8192          # 클라이언트 프레임 최대 크기(방어)
+WS_IDLE_PING_SEC = 20.0        # 무소식이면 ping
+WS_IDLE_CLOSE_SEC = 45.0       # 이 시간 넘게 아무 것도 없으면 연결 정리
+HJ_HIT_RADIUS = 10.0           # 머리잡기 수평(XZ) 충돌 반경 (클라이언트와 동일 상수)
+HJ_TIE_MARGIN = 1.2            # 높이 차이가 이보다 작으면 동률 → 튕겨나감
+HJ_BOUNCE_COOLDOWN = 1.4       # 튕김 직후 재판정 금지(초)
+HJ_ROOM_MAX = 400              # 동시 방 수 상한
+HJ_COURSE_MAX_HOPS = 5
+
+# 매칭 코스: 같은 노선에서 3~4정거장 떨어져 마주 보는 두 기차.
+# p1 = 먼저 들어온 플레이어, p2 = 상대. from→to 로 향하는 방향이 서로 정면이다.
+HJ_COURSES = [
+    {"name": "2호선", "p1": {"from": "서울대입구", "to": "봉천", "t": 0.45}, "p2": {"from": "신대방", "to": "신림", "t": 0.45}},
+    {"name": "1호선", "p1": {"from": "시청", "to": "종각", "t": 0.45}, "p2": {"from": "동대문", "to": "종로5가", "t": 0.45}},
+    {"name": "3호선", "p1": {"from": "신사", "to": "잠원", "t": 0.45}, "p2": {"from": "교대", "to": "고속터미널", "t": 0.45}},
+    {"name": "4호선", "p1": {"from": "삼각지", "to": "신용산", "t": 0.45}, "p2": {"from": "동작", "to": "이촌", "t": 0.45}},
+    {"name": "4호선", "p1": {"from": "서울", "to": "숙대입구", "t": 0.45}, "p2": {"from": "이촌", "to": "신용산", "t": 0.45}},
+    {"name": "5호선", "p1": {"from": "여의도", "to": "신길", "t": 0.45}, "p2": {"from": "영등포구청", "to": "영등포시장", "t": 0.45}},
+    {"name": "9호선", "p1": {"from": "국회의사당", "to": "여의도", "t": 0.45}, "p2": {"from": "노량진", "to": "샛강", "t": 0.45}},
+    {"name": "7호선", "p1": {"from": "면목", "to": "사가정", "t": 0.45}, "p2": {"from": "중곡", "to": "용마산", "t": 0.45}},
+    {"name": "8호선", "p1": {"from": "잠실", "to": "몽촌토성", "t": 0.45}, "p2": {"from": "천호", "to": "강동구청", "t": 0.45}},
+    {"name": "1호선", "p1": {"from": "신도림", "to": "영등포", "t": 0.45}, "p2": {"from": "노량진", "to": "대방", "t": 0.45}},
+]
+
+
+def _ws_frame(opcode, payload=b""):
+    """서버 → 클라이언트 프레임(마스킹 없음, FIN=1)."""
+    if isinstance(payload, str):
+        payload = payload.encode("utf-8")
+    n = len(payload)
+    head = bytearray([0x80 | (opcode & 0x0F)])
+    if n < 126:
+        head.append(n)
+    elif n < 65536:
+        head.append(126)
+        head.extend(struct.pack("!H", n))
+    else:
+        head.append(127)
+        head.extend(struct.pack("!Q", n))
+    return bytes(head) + payload
+
+
+class WSProtocolError(Exception):
+    def __init__(self, code, reason=""):
+        Exception.__init__(self, reason or str(code))
+        self.code = code
+
+
+class WSReader(object):
+    """RFC 6455 클라이언트 프레임 리더. 소켓 타임아웃은 "아직 데이터 없음"으로 돌려준다."""
+
+    def __init__(self, sock):
+        self.sock = sock
+        self.buf = bytearray()
+        self.eof = False
+
+    def pump(self, timeout=0.5):
+        """소켓에서 새 바이트를 버퍼로 읽는다. 타임아웃이면 0, EOF면 -1."""
+        try:
+            self.sock.settimeout(timeout)
+            data = self.sock.recv(4096)
+        except socket.timeout:
+            return 0
+        if not data:
+            self.eof = True
+            return -1
+        self.buf.extend(data)
+        return len(data)
+
+    def try_parse(self):
+        """버퍼에 완전한 프레임이 있으면 (fin, opcode, payload), 없으면 None."""
+        b = self.buf
+        if len(b) < 2:
+            return None
+        b0 = b[0]
+        b1 = b[1]
+        fin = bool(b0 & 0x80)
+        opcode = b0 & 0x0F
+        masked = bool(b1 & 0x80)
+        ln = b1 & 0x7F
+        pos = 2
+        if ln == 126:
+            if len(b) < 4:
+                return None
+            ln = struct.unpack("!H", bytes(b[2:4]))[0]
+            pos = 4
+        elif ln == 127:
+            if len(b) < 10:
+                return None
+            ln = struct.unpack("!Q", bytes(b[2:10]))[0]
+            pos = 10
+        if ln > WS_MAX_PAYLOAD:
+            raise WSProtocolError(1009, "frame too big")
+        if masked:
+            if len(b) < pos + 4:
+                return None
+            mask = bytes(b[pos:pos + 4])
+            pos += 4
+        if len(b) < pos + ln:
+            return None
+        payload = bytes(b[pos:pos + ln])
+        del b[:pos + ln]
+        if masked and ln:
+            payload = bytes(payload[i] ^ mask[i & 3] for i in range(ln))
+        return fin, opcode, payload
+
+
+def _hj_num(v, lo, hi, default=0.0):
+    """숫자만 받고 범위로 자른다(NaN·inf·문자열 방어)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    if f != f or f in (float("inf"), float("-inf")):
+        return default
+    if f < lo:
+        return lo
+    if f > hi:
+        return hi
+    return f
+
+
+def _hj_state(msg):
+    """클라이언트 state 메시지를 안전한 값만 남겨 정리한다."""
+    tr = msg.get("train")
+    train = "srt" if tr == "srt" else "ktx"
+    fr = str(msg.get("from") or "")[:30]
+    to = str(msg.get("to") or "")[:30]
+    return {
+        "x": round(_hj_num(msg.get("x"), -4000.0, 4000.0), 2),
+        "z": round(_hj_num(msg.get("z"), -4000.0, 4000.0), 2),
+        "y": round(_hj_num(msg.get("y"), -5.0, 80.0), 2),
+        "heading": round(_hj_num(msg.get("heading"), -100.0, 100.0), 3),
+        "speed": round(_hj_num(msg.get("speed"), -400.0, 400.0), 1),
+        "train": train,
+        "jumping": bool(msg.get("jumping")),
+        "fuel": round(_hj_num(msg.get("fuel"), 0.0, 200.0), 1),
+        "from": fr,
+        "to": to,
+        "t": round(_hj_num(msg.get("t"), 0.0, 1.0), 4),
+    }
+
+
+class Train3DClient(object):
+    """WebSocket 접속 1개. send() 는 어느 스레드에서 불러도 잠금으로 직렬화된다."""
+
+    def __init__(self, handler, cid):
+        self.handler = handler
+        self.id = cid
+        self.send_lock = threading.Lock()
+        self.alive = True
+        self.room = None
+        self.seat = 0            # 방 좌석 1 또는 2
+        self.name = "기차"
+        self.train = "ktx"
+        self.state = None
+        self.last_state_at = 0.0
+        self.last_relay_at = 0.0
+        self.connected_at = time.time()
+        self.wins = 0
+        self.losses = 0
+
+    def send_json(self, obj):
+        try:
+            text = json.dumps(obj, ensure_ascii=False)
+        except Exception:
+            return False
+        return self.send_raw(_ws_frame(0x1, text.encode("utf-8")))
+
+    def send_raw(self, frame):
+        with self.send_lock:
+            if not self.alive:
+                return False
+            try:
+                self.handler.wfile.write(frame)
+                return True
+            except Exception:
+                self.alive = False
+                return False
+
+    def send_close(self, code=1000):
+        try:
+            self.send_raw(_ws_frame(0x8, struct.pack("!H", code)))
+        except Exception:
+            pass
+
+
+class Train3DRoom(object):
+    def __init__(self, code, kind):
+        self.code = code
+        self.kind = kind          # 'quick' | 'code'
+        self.clients = {}         # seat(1|2) -> Train3DClient
+        self.started = False
+        self.round = 0
+        self.course = None
+        self.result = None        # 마지막 라운드 판정 결과(딕셔너리)
+        self.cd_until = 0.0
+        self.rematch = set()
+        self.created = time.time()
+
+
+def _hj_code_ok(code):
+    return bool(re.match(r"^[A-Z0-9]{4,6}$", code))
+
+
+class Train3DHub(object):
+    """머리잡기 매칭·방·판정 총괄. 모든 상태 변경은 self.lock 안에서 한다."""
+
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.rooms = {}
+        self.queue = []
+        self.next_id = 1
+        self.matches = 0
+        self.results = 0
+        self.bounces = 0
+
+    # ---- 접속
+    def new_client(self, handler):
+        with self.lock:
+            cid = self.next_id
+            self.next_id += 1
+        c = Train3DClient(handler, cid)
+        c.send_json({"type": "hello", "id": cid, "protocol": 1, "game": "train3d-headjump"})
+        return c
+
+    def disconnect(self, client):
+        with self.lock:
+            self._leave_locked(client, notify_client=False, reason="disconnect")
+        client.alive = False
+
+    # ---- 메시지 처리
+    def handle(self, client, msg):
+        if not isinstance(msg, dict):
+            client.send_json({"type": "error", "code": "bad_message", "message": "JSON 객체가 필요합니다."})
+            return
+        t = msg.get("type")
+        if t == "quick_match":
+            self._quick_match(client, msg)
+        elif t == "create_room":
+            self._create_room(client, msg)
+        elif t == "join_room":
+            self._join_room(client, msg)
+        elif t == "state":
+            self._state(client, msg)
+        elif t == "rematch":
+            self._rematch(client)
+        elif t == "leave":
+            with self.lock:
+                self._leave_locked(client, notify_client=True)
+        elif t == "ping":
+            client.send_json({"type": "pong", "t": msg.get("t")})
+        elif t == "cancel":
+            with self.lock:
+                self._leave_locked(client, notify_client=True)
+        else:
+            client.send_json({"type": "error", "code": "unknown_type", "message": "알 수 없는 메시지입니다."})
+
+    def _profile(self, client, msg):
+        nm = str(msg.get("name") or "").strip()[:16]
+        if nm:
+            client.name = nm
+        tr = msg.get("train")
+        if tr in ("ktx", "srt"):
+            client.train = tr
+
+    def _new_code(self):
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        for _ in range(50):
+            code = "".join(random.choice(alphabet) for _ in range(6))
+            if code not in self.rooms:
+                return code
+        return "".join(random.choice(alphabet) for _ in range(6))
+
+    def _quick_match(self, client, msg):
+        with self.lock:
+            self._profile(client, msg)
+            self._leave_locked(client, notify_client=False)
+            partner = None
+            while self.queue:
+                c = self.queue.pop(0)
+                if c is client:
+                    continue
+                if c.alive and c.room is None:
+                    partner = c
+                    break
+            if partner is None:
+                self.queue.append(client)
+                client.send_json({"type": "queued", "waiting": len(self.queue), "message": "상대를 찾는 중…"})
+                return
+            if len(self.rooms) >= HJ_ROOM_MAX:
+                self.queue.insert(0, partner)
+                client.send_json({"type": "error", "code": "busy", "message": "지금은 대기 인원이 많습니다. 잠시 후 다시 시도해 주세요."})
+                return
+            code = self._new_code()
+            room = Train3DRoom(code, "quick")
+            room.clients[1] = partner
+            room.clients[2] = client
+            partner.room = room
+            partner.seat = 1
+            client.room = room
+            client.seat = 2
+            self.rooms[code] = room
+            self._start_round(room, "matched")
+
+    def _create_room(self, client, msg):
+        with self.lock:
+            self._profile(client, msg)
+            raw = str(msg.get("room") or "").strip().upper()
+            code = raw if raw else self._new_code()
+            if not _hj_code_ok(code):
+                client.send_json({"type": "error", "code": "invalid_code", "message": "방 코드는 영문·숫자 4~6자리여야 합니다."})
+                return
+            if code in self.rooms:
+                client.send_json({"type": "error", "code": "room_exists", "message": "이미 같은 코드의 방이 있습니다. 다른 코드를 쓰거나 참여하기를 눌러 주세요."})
+                return
+            if len(self.rooms) >= HJ_ROOM_MAX:
+                client.send_json({"type": "error", "code": "busy", "message": "지금은 방을 만들 수 없습니다. 잠시 후 다시 시도해 주세요."})
+                return
+            self._leave_locked(client, notify_client=False)
+            room = Train3DRoom(code, "code")
+            room.clients[1] = client
+            client.room = room
+            client.seat = 1
+            self.rooms[code] = room
+            client.send_json({"type": "room_created", "room": code, "you": 1,
+                              "message": "방이 만들어졌습니다. 친구에게 코드를 알려 주세요."})
+
+    def _join_room(self, client, msg):
+        with self.lock:
+            self._profile(client, msg)
+            code = str(msg.get("room") or "").strip().upper()
+            if not _hj_code_ok(code):
+                client.send_json({"type": "error", "code": "invalid_code", "message": "방 코드는 영문·숫자 4~6자리여야 합니다."})
+                return
+            room = self.rooms.get(code)
+            if room is None:
+                client.send_json({"type": "error", "code": "room_not_found", "message": "그 코드의 방이 없습니다. 코드를 확인해 주세요."})
+                return
+            if room.started or len(room.clients) >= 2:
+                client.send_json({"type": "error", "code": "room_full", "message": "이미 대결 중이거나 꽉 찬 방입니다."})
+                return
+            self._leave_locked(client, notify_client=False)
+            seat = 2 if 1 in room.clients else 1
+            room.clients[seat] = client
+            client.room = room
+            client.seat = seat
+            self._start_round(room, "matched")
+
+    def _start_round(self, room, kind):
+        """새 라운드를 시작하고 양쪽에 matched/round_start를 보낸다."""
+        room.round += 1
+        room.started = True
+        room.result = None
+        room.cd_until = time.time() + 0.8   # 시작 직후 오판정 방지
+        room.rematch = set()
+        room.course = HJ_COURSES[random.randrange(len(HJ_COURSES))]
+        self.matches += 1
+        for seat in (1, 2):
+            c = room.clients.get(seat)
+            if c is None:
+                continue
+            c.state = None
+            opp = room.clients.get(3 - seat)
+            c.send_json({
+                "type": kind,
+                "room": room.code,
+                "round": room.round,
+                "you": seat,
+                "opponent": {"name": opp.name if opp else "?", "train": opp.train if opp else "ktx"},
+                "course": room.course.get("name"),
+                "start": room.course["p%d" % seat],
+                "starts": {"1": room.course["p1"], "2": room.course["p2"]},
+                "hitRadius": HJ_HIT_RADIUS,
+                "tieMargin": HJ_TIE_MARGIN,
+            })
+
+    def _state(self, client, msg):
+        with self.lock:
+            room = client.room
+            if room is None or not room.started:
+                return
+            now = time.time()
+            if now - client.last_relay_at < 0.012:   # 폭주 방어(최대 ~80Hz)
+                return
+            client.last_relay_at = now
+            st = _hj_state(msg)
+            client.state = st
+            client.last_state_at = now
+            opp = room.clients.get(3 - client.seat)
+            if opp is None:
+                return
+            out = {"type": "state", "p": client.seat}
+            out.update(st)
+            opp.send_json(out)
+            # ---- 서버 판정 : 수평 거리 안이면 높이(y) 비교
+            if room.result is not None or now < room.cd_until:
+                return
+            c1 = room.clients.get(1)
+            c2 = room.clients.get(2)
+            if c1 is None or c2 is None or c1.state is None or c2.state is None:
+                return
+            s1, s2 = c1.state, c2.state
+            dist = math.hypot(s1["x"] - s2["x"], s1["z"] - s2["z"])
+            if dist > HJ_HIT_RADIUS:
+                return
+            dy = s1["y"] - s2["y"]
+            if abs(dy) < HJ_TIE_MARGIN:
+                room.cd_until = now + HJ_BOUNCE_COOLDOWN
+                self.bounces += 1
+                ev = {"type": "bounce", "room": room.code, "round": room.round, "dist": round(dist, 2),
+                      "y": {"1": s1["y"], "2": s2["y"]}, "cooldown": HJ_BOUNCE_COOLDOWN,
+                      "message": "높이 차이가 거의 없어 튕겨났습니다!"}
+                c1.send_json(ev)
+                c2.send_json(ev)
+                return
+            winner = 1 if dy > 0 else 2
+            loser = 3 - winner
+            room.result = {"winner": winner, "loser": loser, "reason": "headjump",
+                           "y": {"1": s1["y"], "2": s2["y"]}, "dist": round(dist, 2), "round": room.round}
+            self.results += 1
+            if room.clients[winner] is not None:
+                room.clients[winner].wins += 1
+            if room.clients[loser] is not None:
+                room.clients[loser].losses += 1
+            ev = {"type": "match_result", "room": room.code, "round": room.round,
+                  "winner": winner, "loser": loser, "reason": "headjump",
+                  "y": {"1": s1["y"], "2": s2["y"]}, "dist": round(dist, 2)}
+            c1.send_json(ev)
+            c2.send_json(ev)
+
+    def _rematch(self, client):
+        with self.lock:
+            room = client.room
+            if room is None or not room.started:
+                return
+            if room.result is None:
+                client.send_json({"type": "error", "code": "round_running", "message": "라운드가 아직 진행 중입니다."})
+                return
+            if len(room.clients) < 2:
+                client.send_json({"type": "opponent_left", "message": "상대가 없습니다."})
+                return
+            room.rematch.add(client.seat)
+            if len(room.rematch) >= 2:
+                self._start_round(room, "round_start")
+                return
+            client.send_json({"type": "rematch_wait", "message": "상대의 재대결 수락을 기다리는 중…"})
+            opp = room.clients.get(3 - client.seat)
+            if opp is not None:
+                opp.send_json({"type": "rematch_request", "message": "상대가 재대결을 신청했습니다."})
+
+    def _leave_locked(self, client, notify_client=True, reason="leave"):
+        try:
+            self.queue.remove(client)
+        except ValueError:
+            pass
+        room = client.room
+        seat = client.seat
+        client.room = None
+        client.seat = 0
+        client.state = None
+        if room is None:
+            if notify_client:
+                client.send_json({"type": "left"})
+            return
+        room.clients.pop(seat, None)
+        room.rematch.discard(seat)
+        # 남은 상대에게 알리고 방을 정리한다
+        for s, oc in list(room.clients.items()):
+            if oc is not None and oc is not client:
+                oc.send_json({"type": "opponent_left", "message": "상대가 방을 나갔습니다."})
+                oc.room = None
+                oc.seat = 0
+                oc.state = None
+        room.clients.clear()
+        room.started = False
+        room.result = None
+        self.rooms.pop(room.code, None)
+        if notify_client:
+            client.send_json({"type": "left"})
+
+    def stats(self):
+        with self.lock:
+            return {"rooms": len(self.rooms), "queue": len(self.queue),
+                    "matches": self.matches, "results": self.results, "bounces": self.bounces}
+
+
+TRAIN3D_HUB = Train3DHub()
+
+
+# ----------------------------------------------------------------------------
 # HTTP
 # ----------------------------------------------------------------------------
 CONTENT_TYPES = {
@@ -1877,9 +2395,15 @@ class Handler(BaseHTTPRequestHandler):
             path = urllib.parse.unquote(parsed.path)
             qs = urllib.parse.parse_qs(parsed.query)
 
+            # ---- 기차게임 3D 머리잡기 온라인 PvP: WebSocket 업그레이드 (/train3d/ws) ----
+            if path == TRAIN3D_WS_PATH:
+                self._train3d_ws()
+                return
+
             if path == "/api/health":
                 self._json({"ok": True, "app": "finviz-tool", "tickers": TICKERS.count(),
-                            "builtin": sorted(load_builtin().keys()), "version": "1.0"})
+                            "builtin": sorted(load_builtin().keys()), "version": "1.0",
+                            "train3d_ws": TRAIN3D_HUB.stats()})
                 return
             if path == "/api/tickers":
                 q = (qs.get("q") or [""])[0]
@@ -1967,6 +2491,115 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             traceback.print_exc()
             self._error(500, "서버 내부 오류가 발생했습니다. 콘솔 로그를 확인하세요.")
+
+    def _train3d_ws(self):
+        """RFC 6455 WebSocket 업그레이드 — 기차게임 3D 머리잡기 온라인 PvP."""
+        if self.command == "HEAD":
+            self._error(405, "WebSocket 업그레이드가 필요합니다.")
+            return
+        upgrade = (self.headers.get("Upgrade") or "").lower()
+        key = (self.headers.get("Sec-WebSocket-Key") or "").strip()
+        if "websocket" not in upgrade or not key:
+            self._json({"ok": False, "error": "WebSocket upgrade required", "ws": TRAIN3D_WS_PATH}, 426)
+            return
+        accept = base64.b64encode(hashlib.sha1((key + WS_GUID).encode("ascii")).digest()).decode("ascii")
+        try:
+            self.wfile.write((
+                "HTTP/1.1 101 Switching Protocols\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                "Sec-WebSocket-Accept: " + accept + "\r\n\r\n"
+            ).encode("ascii"))
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
+        self.close_connection = True
+        sock = self.connection
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        hub = TRAIN3D_HUB
+        client = hub.new_client(self)
+        reader = WSReader(sock)
+        last_data = time.time()
+        last_ping = 0.0
+        frag = b""
+        frag_op = 0
+        close_code = 1000
+        try:
+            while client.alive:
+                try:
+                    frame = reader.try_parse()
+                except WSProtocolError as pe:
+                    close_code = pe.code
+                    break
+                if frame is None:
+                    if reader.eof:
+                        break
+                    try:
+                        reader.pump(0.5)
+                    except (OSError, ConnectionResetError, BrokenPipeError):
+                        break
+                    now = time.time()
+                    if now - last_data > WS_IDLE_CLOSE_SEC:
+                        close_code = 1001
+                        break
+                    if now - last_data > WS_IDLE_PING_SEC and now - last_ping > 8.0:
+                        last_ping = now
+                        client.send_raw(_ws_frame(0x9, b"pk"))
+                    continue
+                fin, opcode, payload = frame
+                last_data = time.time()
+                if opcode == 0x8:      # close
+                    break
+                if opcode == 0x9:      # ping -> pong
+                    client.send_raw(_ws_frame(0xA, payload))
+                    continue
+                if opcode == 0xA:      # pong
+                    continue
+                if opcode not in (0x0, 0x1, 0x2):
+                    continue
+                if opcode == 0x0:
+                    frag += payload
+                    if not fin:
+                        if len(frag) > WS_MAX_PAYLOAD:
+                            close_code = 1009
+                            break
+                        continue
+                    payload = frag
+                    opcode = frag_op
+                    frag = b""
+                    frag_op = 0
+                elif not fin:
+                    frag = payload
+                    frag_op = opcode
+                    continue
+                if opcode != 0x1:
+                    continue           # 바이너리 프레임은 무시
+                try:
+                    text = payload.decode("utf-8")
+                except UnicodeDecodeError:
+                    client.send_json({"type": "error", "code": "bad_utf8", "message": "UTF-8 이 아닙니다."})
+                    continue
+                try:
+                    msg = json.loads(text)
+                except Exception:
+                    client.send_json({"type": "error", "code": "bad_json", "message": "JSON 을 해석할 수 없습니다."})
+                    continue
+                try:
+                    hub.handle(client, msg)
+                except Exception:
+                    traceback.print_exc()
+                    client.send_json({"type": "error", "code": "server_error", "message": "메시지 처리 중 오류."})
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            try:
+                client.send_close(close_code)
+            except Exception:
+                pass
+            client.alive = False
+            hub.disconnect(client)
 
     def _static(self, path, head=False, cache=None):
         if path in ("", "/"):

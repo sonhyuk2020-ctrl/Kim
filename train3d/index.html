@@ -347,6 +347,85 @@
     .chip.chaser { font-size: 11px; padding: 5px 8px; }
     .hud-btn { font-size: 12px; padding: 7px 9px; }
   }
+
+  /* ---------- 머리잡기(1:1 온라인 PvP) 메뉴 ---------- */
+  .hj-trains { display: flex; gap: 8px; justify-content: center; margin: 4px 0 12px; }
+  .hj-train {
+    font-family: inherit; font-size: 15px; font-weight: 900; letter-spacing: .5px; padding: 9px 22px; border-radius: 999px;
+    border: 2px solid rgba(148, 163, 184, .4); background: rgba(15, 23, 42, .8); color: #cbd5e1; cursor: pointer;
+  }
+  .hj-train.ktx.selected { border-color: #7dd3fc; color: #e0f2fe; background: linear-gradient(160deg, #0b5cc0, #00357a); box-shadow: 0 0 16px rgba(56, 189, 248, .5); }
+  .hj-train.srt.selected { border-color: #f0abfc; color: #fff; background: linear-gradient(160deg, #8b1f63, #4d1036); box-shadow: 0 0 16px rgba(232, 121, 249, .5); }
+  .hj-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 10px; }
+  .hj-btn {
+    font-family: inherit; font-size: 17px; font-weight: 900; padding: 14px 16px; border-radius: 16px; cursor: pointer;
+    border: 2px solid rgba(125, 211, 252, .55); background: rgba(15, 23, 42, .85); color: #e0f2fe; text-align: center;
+    display: flex; flex-direction: column; gap: 4px; align-items: center; transition: transform .12s, border-color .12s;
+  }
+  .hj-btn small { font-size: 11.5px; font-weight: 600; color: #94a3b8; }
+  .hj-btn:hover { transform: translateY(-2px); border-color: #fbbf24; }
+  .hj-btn.primary { background: linear-gradient(180deg, #fde68a, #f59e0b); color: #241700; border-color: #fef3c7; box-shadow: 0 8px 26px rgba(245, 158, 11, .35); }
+  .hj-btn.primary small { color: #5b3a00; }
+  .hj-btn.small { font-size: 13.5px; padding: 10px 12px; border-radius: 12px; }
+  .hj-btn.hidden { display: none; }
+  .hj-room { display: flex; gap: 6px; justify-content: center; align-items: center; margin: 4px 0 10px; flex-wrap: wrap; }
+  .hj-input {
+    font-family: inherit; font-size: 16px; font-weight: 800; letter-spacing: 2px; text-align: center; text-transform: uppercase;
+    width: min(240px, 52vw); padding: 10px 12px; border-radius: 12px; border: 1.5px solid rgba(148, 163, 184, .5);
+    background: rgba(2, 6, 18, .8); color: #fde68a; outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .hj-input:focus { border-color: #fbbf24; box-shadow: 0 0 0 2px rgba(251, 191, 36, .3); }
+  .hj-status { min-height: 22px; margin: 6px 0 8px; font-size: 13.5px; font-weight: 800; color: #bae6fd; }
+  .hj-status.ok { color: #fde68a; }
+  .hj-status.err { color: #fecaca; }
+  .hj-status b { font-size: 21px; letter-spacing: 4px; color: #fff; background: rgba(251, 191, 36, .24); padding: 2px 12px; border-radius: 8px; }
+  .hj-result { margin-top: 4px; }
+  .hj-result.hidden { display: none; }
+  .hj-result h2 { font-size: clamp(26px, 5vw, 44px); font-weight: 900; margin: 6px 0 6px; }
+  .hj-result h2.win { color: #4ade80; } .hj-result h2.lose { color: #f87171; } .hj-result h2.gone { color: #fbbf24; }
+  .hj-result p { color: #cbd5e1; font-size: 14px; margin-bottom: 12px; line-height: 1.5; }
+  .hj-result .hj-actions { grid-template-columns: 1fr 1fr; }
+  .hj-result .hj-actions.single { grid-template-columns: 1fr; }
+
+  /* ---------- 머리잡기 HUD · 상대 마커 · 급경사(경사 가속) 표시 ---------- */
+  #hjHud { display: none; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+  body.mode-headjump #hjHud { display: flex; }
+  body.mode-headjump #carSlots, body.mode-headjump #hudChaser { display: none; }
+  #hjHud .hj-h-r { color: #fbbf24; }
+  #hjHud .hj-h-y { color: #e2e8f0; }
+  #hjHud .hj-h-y.up { color: #4ade80; }
+  #hjHud .hj-h-y.down { color: #f87171; }
+  #hjHud .hj-h-o { color: #fdba74; }
+  #btnJump { display: none; border-color: #facc15; color: #fef08a; }
+  body.mode-headjump #btnJump { display: flex; }
+  .lbl-opp {
+    background: linear-gradient(180deg, #fb923c, #c2410c); color: #fff; padding: 5px 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 900; border: 2px solid #fed7aa; box-shadow: 0 0 18px rgba(251, 146, 60, .8), 0 2px 8px rgba(0, 0, 0, .5);
+  }
+  .lbl-steep {
+    background: linear-gradient(180deg, #fde047, #f59e0b); color: #2a1600; padding: 4px 11px; border-radius: 999px;
+    font-size: 13px; font-weight: 900; border: 2px solid #fffbeb; box-shadow: 0 0 18px rgba(250, 204, 21, .85), 0 2px 8px rgba(0, 0, 0, .5);
+    letter-spacing: -.2px;
+  }
+  #steepBadge {
+    position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 999px; font-size: 15px; font-weight: 900; white-space: nowrap; max-width: 94vw;
+    overflow: hidden; text-overflow: ellipsis; pointer-events: none; letter-spacing: -.2px;
+  }
+  #steepBadge.hidden { display: none; }
+  #steepBadge.down {
+    color: #fef9c3; border: 2px solid #fde047;
+    background: linear-gradient(90deg, rgba(22, 101, 52, .92), rgba(180, 83, 9, .92));
+    box-shadow: 0 0 26px rgba(250, 204, 21, .7); animation: steepPulse .55s infinite alternate;
+  }
+  #steepBadge.up { color: #ffedd5; border: 2px solid #fb923c; background: linear-gradient(90deg, rgba(124, 45, 18, .92), rgba(88, 28, 135, .9)); }
+  @keyframes steepPulse { from { box-shadow: 0 0 10px rgba(250, 204, 21, .45); } to { box-shadow: 0 0 30px rgba(250, 204, 21, .95); } }
+  #toast.steep-down { border-color: #fde047; color: #fef9c3; background: linear-gradient(90deg, rgba(22, 101, 52, .95), rgba(120, 53, 15, .95)); box-shadow: 0 0 22px rgba(250, 204, 21, .6); }
+  #toast.steep-up { border-color: #fb923c; color: #ffedd5; background: rgba(88, 28, 18, .95); }
+  @media (max-width: 860px) {
+    #steepBadge { top: 166px; font-size: 12.5px; padding: 6px 12px; }
+    .hj-actions { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body class="in-menu">
@@ -370,6 +449,11 @@
   <div id="lblBr7" class="lbl lbl-branch"></div>
   <div id="lblNear" class="lbl lbl-near"></div>
   <div id="lblGold" class="lbl lbl-gold"></div>
+  <div id="lblOpp" class="lbl lbl-opp"></div>
+  <div id="lblSteep0" class="lbl lbl-steep"></div>
+  <div id="lblSteep1" class="lbl lbl-steep"></div>
+  <div id="lblSteep2" class="lbl lbl-steep"></div>
+  <div id="lblSteep3" class="lbl lbl-steep"></div>
 </div>
 
 <div id="hud">
@@ -390,6 +474,11 @@
       </div>
     </div>
     <div class="hud-right">
+      <div id="hjHud" class="chip">
+        <span id="hjRoundTxt" class="hj-h-r">R1</span>
+        <span id="hjHeightTxt" class="hj-h-y">높이 0.0 : 0.0</span>
+        <span id="hjOppTxt" class="hj-h-o">상대 0</span>
+      </div>
       <div id="hudChaser" class="chip chaser safe">추격 열차 여유</div>
       <button id="btnView" class="hud-btn" type="button">탑뷰 V</button>
     </div>
@@ -413,12 +502,13 @@
       <div class="bar"><div id="fuelFill"></div></div>
     </div>
     <div class="gauge">
-      <div class="gauge-label"><span id="boostLabel">부스터 100%</span><span class="sub">Space</span></div>
+      <div class="gauge-label"><span id="boostLabel">부스터 100%</span><span id="boostKeyHint" class="sub">Space</span></div>
       <div class="bar"><div id="boostFill"></div></div>
     </div>
   </div>
 
   <div id="toast"></div>
+  <div id="steepBadge" class="hidden"></div>
   <div id="branchHud" class="hidden"></div>
   <div id="hint">W/S 전진·후진 · Space 부스터 · Q 선로 전환(Shift+Q 역순) · 드래그 회전 · 휠 줌 · V 시점</div>
 
@@ -429,7 +519,8 @@
     </div>
     <div class="tgroup">
       <button id="btnSwitch" class="tbtn" type="button">⤴<small>분기 Q</small></button>
-      <button id="btnBoost" class="tbtn accent" type="button">⚡<small>부스터</small></button>
+      <button id="btnJump" class="tbtn" type="button">⤒<small>점프 Space</small></button>
+      <button id="btnBoost" class="tbtn accent" type="button">⚡<small id="boostSub">부스터</small></button>
     </div>
   </div>
 </div>
@@ -454,11 +545,11 @@
           <p>서울 350역을 달리며 황금 열차량 5량을 모으고 AI 추격 열차를 따돌리는 생존 추격전</p>
           <span class="mode-status">플레이 가능</span>
         </button>
-        <button class="mode-card locked" data-mode="coming-soon-1" type="button" disabled aria-disabled="true">
-          <div class="mode-icon">🛠️</div>
+        <button class="mode-card" data-mode="headjump" type="button">
+          <div class="mode-icon">🤸</div>
           <h3>머리잡기</h3>
-          <p>새로운 게임 모드를 준비하고 있습니다.</p>
-          <span class="mode-status">개발중</span>
+          <p>서울 350역에서 두 기차가 정면으로 만난다. Space 로 뛰어올라 상대보다 높이 있으면 살아남고, 아래 기차는 즉사! 1:1 온라인 대전 + AI 연습</p>
+          <span class="mode-status">플레이 가능</span>
         </button>
         <button class="mode-card locked" data-mode="coming-soon-2" type="button" disabled aria-disabled="true">
           <div class="mode-icon">🛠️</div>
@@ -509,6 +600,48 @@
       <li>황금 열차량 5량 수집 시 승리</li>
     </ul>
     </section>
+
+    <section id="headjumpStep" class="menu-step hidden" aria-label="머리잡기 메뉴">
+      <div class="step-label">머리잡기 · 1:1 온라인 대전</div>
+      <div class="hj-trains" role="group" aria-label="기차 선택">
+        <button class="hj-train ktx selected" data-hj-train="ktx" type="button">🚄 KTX</button>
+        <button class="hj-train srt" data-hj-train="srt" type="button">🚅 SRT</button>
+      </div>
+      <div class="hj-actions">
+        <button id="btnHjQuick" class="hj-btn primary" type="button">⚡ 빠른 매칭<small>대기 중인 상대와 자동 1:1</small></button>
+        <button id="btnHjPractice" class="hj-btn" type="button">🤖 AI 연습<small>혼자서 점프·머리잡기 체험</small></button>
+      </div>
+      <div class="hj-room">
+        <input id="hjRoomInput" class="hj-input" type="text" maxlength="6" placeholder="방 코드 4~6자리" autocomplete="off" spellcheck="false" aria-label="방 코드">
+        <button id="btnHjCreate" class="hj-btn small" type="button">방 만들기</button>
+        <button id="btnHjJoin" class="hj-btn small" type="button">참여</button>
+      </div>
+      <div id="hjStatus" class="hj-status"></div>
+      <div class="hj-controls">
+        <button id="btnHjCancel" class="back-btn hidden" type="button">매칭 취소</button>
+        <button id="btnHjMenuBack" class="back-btn" type="button">← 모드 다시 고르기</button>
+      </div>
+      <ul class="rules">
+        <li>W/S 전진·후진</li>
+        <li>Space 점프</li>
+        <li>Shift 부스터</li>
+        <li>Q 분기 전환</li>
+        <li>높은 기차가 살아남는다</li>
+        <li>높이 차 &lt; 1.2면 튕겨나감</li>
+        <li>급경사 내리막 = 가속 + 점프 보너스</li>
+      </ul>
+    </section>
+
+    <div id="hjResult" class="hj-result hidden">
+      <div id="hjResKicker" class="kicker">ROUND 1 · HEAD-JUMP</div>
+      <h2 id="hjResTitle">승리!</h2>
+      <p id="hjResSub"></p>
+      <div id="hjResActions" class="hj-actions">
+        <button id="btnHjRematch" class="hj-btn primary" type="button">재대결</button>
+        <button id="btnHjResultMenu" class="hj-btn" type="button">머리잡기 메뉴로</button>
+      </div>
+      <div id="hjResStatus" class="hj-status"></div>
+    </div>
   </div>
 </div>
 
@@ -1686,8 +1819,9 @@ function carOffset(i) {
 }
 // 현재 편성의 맨 뒤 차량 뒷범퍼까지 거리 (기관차 중심 기준)
 function consistRear() {
-  if (!vehicleMeshes.length) return 0;
-  return carOffset(vehicleMeshes.length - 1) + CAR_HALF;
+  const n = (game && game.selectedMode === 'headjump' && HJ.p && HJ.p.meshes) ? HJ.p.meshes.length : vehicleMeshes.length;
+  if (!n) return 0;
+  return carOffset(n - 1) + CAR_HALF;
 }
 
 function rebuildConsist() {
@@ -2191,6 +2325,7 @@ function updateChaserMeshes(time) {
 function gameWin() {
   game.state = State.OVER;
   game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+  if (ui.steepBadge) ui.steepBadge.classList.add('hidden');
   if (game.elapsedSec > game.bestSec) {
     game.bestSec = game.elapsedSec;
     safeStorageSet(CONFIG.storageBestKey, String(game.bestSec.toFixed(2)));
@@ -2201,6 +2336,7 @@ function gameWin() {
 function gameOver() {
   game.state = State.OVER;
   game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+  if (ui.steepBadge) ui.steepBadge.classList.add('hidden');
   showResultOverlay('lose');
   syncHud();
 }
@@ -2230,9 +2366,11 @@ function updatePlaying(dt) {
   if (boostActive) game.boostEnergy = Math.max(0, game.boostEnergy - CONFIG.boostDrainPerSec * dt);
   else game.boostEnergy = Math.min(CONFIG.boostMax, game.boostEnergy + spec.boostRegenPerSec * dt);
 
-  const maxFwd = (hasFuel ? spec.maxForwardSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed) * SPEED_SCALE;
-  const maxRev = (hasFuel ? spec.maxReverseSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed * 0.7) * SPEED_SCALE;
-  const accelBase = spec.accel * SPEED_SCALE;
+  // 급경사(급구배): 내리막이면 최고속도·가속 +25~40%, 오르막이면 -10~18%
+  const gradeM = steepMultipliers(steepPermille(p.from, p.to, p.velocity));
+  const maxFwd = (hasFuel ? spec.maxForwardSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed) * SPEED_SCALE * gradeM.speedMul;
+  const maxRev = (hasFuel ? spec.maxReverseSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed * 0.7) * SPEED_SCALE * gradeM.speedMul;
+  const accelBase = spec.accel * SPEED_SCALE * gradeM.accelMul;
   const drag = CONFIG.playerCoastDrag * SPEED_SCALE;
 
   if (game.input.throttle && !game.input.brake) {
@@ -2290,7 +2428,1033 @@ function updatePlaying(dt) {
   }
   game.minChaserDist = minDist;
 
+  steepHudUpdate(p, 'ai-chase');
   updateConsist();
+}
+
+// ============================================================================
+// 1-B. 급경사(급구배) 가속 구간 — 실제 서울 지하철 급경사 (from → to 방향이 내리막)
+//   [높은 역, 낮은 역, 기울기 ‰]
+//   내리막: 최고속도·가속 +25~40%, 머리잡기 점프 높이 +20~35%
+//   오르막(역방향): 최고속도·가속 -10~18%
+// ============================================================================
+const STEEP_GRADES = [
+  ['대방', '서울지방병무청', 47], ['서울지방병무청', '보라매', 43], ['보라매', '보라매공원', 41],
+  ['솔샘', '삼양사거리', 45], ['삼양사거리', '삼양', 45],
+  ['영등포구청', '당산', 35], ['역삼', '강남', 35], ['서초', '방배', 35], ['사당', '낙성대', 35],
+  ['당산', '합정', 33.9], ['대림', '신도림', 34], ['왕십리', '서울숲', 35],
+  ['효창공원앞', '용산', 34.5], ['가좌', '홍대입구', 34],
+  ['혜화', '동대문', 34], ['창동', '쌍문', 34], ['봉화산', '신내', 34]
+];
+const STEEP = {
+  map: {},        // 'A>B' → +permille (A→B 내리막) / -permille (A→B 오르막)
+  list: [],       // { from, to, p, ax, az, bx, bz, len, mx, mz }
+  tex: null, mat: null, mesh: null, lastToastKey: ''
+};
+function fmtP(v) { return String(Math.round(v * 10) / 10); }
+function initSteepGrades() {
+  STEEP.map = {};
+  STEEP.list = [];
+  for (const [a, b, p] of STEEP_GRADES) {
+    STEEP.map[a + '>' + b] = p;
+    STEEP.map[b + '>' + a] = -p;
+    const A = STATIONS[a], B = STATIONS[b];
+    if (!A || !B) { console.warn('STEEP station missing', a, b); continue; }
+    const ax = A[0] - WORLD.ox, az = A[1] - WORLD.oy, bx = B[0] - WORLD.ox, bz = B[1] - WORLD.oy;
+    const len = Math.hypot(bx - ax, bz - az);
+    STEEP.list.push({ from: a, to: b, p, ax, az, bx, bz, len, mx: (ax + bx) / 2, mz: (az + bz) / 2 });
+  }
+}
+// 진행 방향 기준 부호 있는 퍼밀 (+ 내리막 가속 / - 오르막 감속)
+function steepPermille(fromNodeId, toNodeId, velocity) {
+  const g = game.graph;
+  if (!g) return 0;
+  const a = g.nodes[fromNodeId], b = g.nodes[toNodeId];
+  if (!a || !b) return 0;
+  let p = STEEP.map[a.label + '>' + b.label] || 0;
+  if (velocity < -0.05) p = -p;
+  return p;
+}
+function steepMultipliers(p) {
+  if (p > 0) {
+    const k = clamp((p - 34) / 13, 0, 1);
+    const sm = 1.25 + 0.15 * k;                 // 34‰ → +25% … 47‰ → +40%
+    return { dir: 'down', speedMul: sm, accelMul: sm, jumpMul: 1.20 + 0.15 * k };
+  }
+  if (p < 0) {
+    const k = clamp((-p - 34) / 13, 0, 1);
+    const sm = 0.90 - 0.08 * k;                 // 34‰ → -10% … 47‰ → -18%
+    return { dir: 'up', speedMul: sm, accelMul: sm, jumpMul: 1 };
+  }
+  return { dir: 'none', speedMul: 1, accelMul: 1, jumpMul: 1 };
+}
+// 급경사 배지·토스트 (AI 추격전·머리잡기 공용) — 플레이어 기차 st 기준
+function steepHudUpdate(st, mode) {
+  if (!ui.steepBadge || !game.graph) return;
+  const a = game.graph.nodes[st.from], b = game.graph.nodes[st.to];
+  if (!a || !b) return;
+  const p = steepPermille(st.from, st.to, st.velocity);
+  const moving = Math.abs(st.velocity) > 0.05;
+  if (!p || !moving) {
+    ui.steepBadge.classList.add('hidden');
+    if (!p) STEEP.lastToastKey = '';
+    return;
+  }
+  const m = steepMultipliers(p);
+  const absP = fmtP(Math.abs(p));
+  const key = a.label + '>' + b.label + '|' + (p > 0 ? 'down' : 'up');
+  if (m.dir === 'down') {
+    const jumpTxt = mode === 'headjump' ? ` · 점프 +${Math.round((m.jumpMul - 1) * 100)}%` : '';
+    ui.steepBadge.textContent = `⚡ 급경사 내리막 ${absP}‰ · 최고속도 +${Math.round((m.speedMul - 1) * 100)}%${jumpTxt}`;
+    ui.steepBadge.className = 'down';
+  } else {
+    ui.steepBadge.textContent = `▲ 급경사 오르막 ${absP}‰ · 속도 -${Math.round((1 - m.speedMul) * 100)}%`;
+    ui.steepBadge.className = 'up';
+  }
+  if (STEEP.lastToastKey !== key) {
+    STEEP.lastToastKey = key;
+    if (m.dir === 'down') showToast(`⚡ 급경사 내리막 가속! (${absP}‰)` + (mode === 'headjump' ? ' · 점프 높이 보너스!' : ''), 'steep-down');
+    else showToast(`▲ 급경사 오르막 (${absP}‰) · 속도 감소`, 'steep-up');
+  }
+}
+// 급경사 3D 셰브론 스트립용 캔버스 텍스처 (» 셰브론이 +U 방향 = 내리막 방향)
+function makeSteepChevronTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const chev = (ox) => {
+    g.beginPath(); g.moveTo(ox + 10, 26); g.lineTo(ox + 48, 64); g.lineTo(ox + 10, 102);
+    g.strokeStyle = 'rgba(30, 16, 0, 0.85)'; g.lineWidth = 24; g.stroke();
+    g.strokeStyle = '#f59e0b'; g.lineWidth = 17; g.stroke();
+    g.strokeStyle = '#fde047'; g.lineWidth = 11; g.stroke();
+    g.strokeStyle = '#fffbeb'; g.lineWidth = 4; g.stroke();
+  };
+  chev(-18); chev(40); chev(98);   // 타일 경계에서도 이어지는 3개 셰브론
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+// 급경사 구간 17곳의 3D 선로 위에 노랑/주황 발광 셰브론 스트립을 한 메시로 깐다.
+function buildSteepStrips() {
+  if (!STEEP.list.length) return;
+  STEEP.tex = makeSteepChevronTexture();
+  STEEP.mat = new THREE.MeshBasicMaterial({
+    map: STEEP.tex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    toneMapped: false, fog: false, opacity: 0.95
+  });
+  const pos = [], uv = [], idx = [];
+  const HALF_W = 1.9, REPEAT_LEN = 9.0, Y = TRACK_Y + 0.62;
+  let base = 0;
+  for (const s of STEEP.list) {
+    const L = s.len || 1;
+    const ux = (s.bx - s.ax) / L, uz = (s.bz - s.az) / L;
+    const trim = Math.min(14, L * 0.14);
+    const s0 = trim, s1 = L - trim;
+    const nx = -uz * HALF_W, nz = ux * HALF_W;
+    const ax = s.ax + ux * s0, az = s.az + uz * s0;
+    const bx = s.ax + ux * s1, bz = s.az + uz * s1;
+    pos.push(ax + nx, Y, az + nz, ax - nx, Y, az - nz, bx + nx, Y, bz + nz, bx - nx, Y, bz - nz);
+    const u0 = s0 / REPEAT_LEN, u1 = s1 / REPEAT_LEN;
+    uv.push(u0, 0, u0, 1, u1, 0, u1, 1);
+    idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    base += 4;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, STEEP.mat);
+  mesh.renderOrder = 4;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  STEEP.mesh = mesh;
+}
+// 가까운 급경사 구간 위 3D 배지(⚡ 급경사 47‰ ▶ 서울지방병무청)
+function updateSteepLabels() {
+  const arr = ui.steepLabels;
+  if (!arr) return;
+  if (!game.graph || game.state === State.MENU || !STEEP.list.length || !game.player) {
+    for (const el of arr) el.style.display = 'none';
+    return;
+  }
+  const p = game.player;
+  const cands = [];
+  for (const s of STEEP.list) {
+    const dx = s.mx - p.x, dz = s.mz - p.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < 420 * 420) cands.push([d2, s]);
+  }
+  cands.sort((a, b) => a[0] - b[0]);
+  const maxShow = 3;
+  for (let i = 0; i < arr.length; i++) {
+    const el = arr[i];
+    if (i < cands.length && i < maxShow) {
+      const s = cands[i][1];
+      const txt = `⚡ 급경사 ${fmtP(s.p)}‰ ▶ ${s.to}`;
+      if (el.textContent !== txt) el.textContent = txt;
+      placeLabel(el, s.mx, TRACK_Y + 28 + i * 13, s.mz, false);   // 높이를 계단처럼 엇갈리게 해 겹침 방지
+    } else el.style.display = 'none';
+  }
+}
+
+// ============================================================================
+// 1-C. 머리잡기(Head-Jump) 1:1 온라인 PvP · AI 연습 상수
+// ============================================================================
+const HJ_CFG = {
+  hitRadius: 10.0,        // 수평(XZ) 충돌 반경 (server.py HJ_HIT_RADIUS 와 동일)
+  tieMargin: 1.2,         // |y1-y2| < 1.2 → 동률 → 튕겨나감 (server.py HJ_TIE_MARGIN 과 동일)
+  bounceCooldown: 1.35,   // 튕김 뒤 재판정 금지(초)
+  jumpPeak: 7.0,          // 기본 점프 최고 높이(선로 상판 기준)
+  jumpDur: 1.05,          // 점프 체공 시간(초)
+  waveDelay: 0.10,        // 뒤 객차가 한 량씩 따라 뛰는 지연(초)
+  stateHz: 20,            // 상태 전송 주기(Hz)
+  aiSpeedCap: 0.70,       // AI 최고속도 배율
+  aiBranchDodge: 0.28,    // AI 가 분기역에서 비켜 가는 확률
+  aiDodgeCooldown: 7.0
+};
+// 매칭 코스 — server.py HJ_COURSES 와 같은 목록 (AI 연습에서도 사용). p1↔p2 가 서로 정면.
+const HJ_COURSES = [
+  { name: '2호선', p1: { from: '서울대입구', to: '봉천', t: 0.45 }, p2: { from: '신대방', to: '신림', t: 0.45 } },
+  { name: '1호선', p1: { from: '시청', to: '종각', t: 0.45 }, p2: { from: '동대문', to: '종로5가', t: 0.45 } },
+  { name: '3호선', p1: { from: '신사', to: '잠원', t: 0.45 }, p2: { from: '교대', to: '고속터미널', t: 0.45 } },
+  { name: '4호선', p1: { from: '삼각지', to: '신용산', t: 0.45 }, p2: { from: '동작', to: '이촌', t: 0.45 } },
+  { name: '4호선', p1: { from: '서울', to: '숙대입구', t: 0.45 }, p2: { from: '이촌', to: '신용산', t: 0.45 } },
+  { name: '5호선', p1: { from: '여의도', to: '신길', t: 0.45 }, p2: { from: '영등포구청', to: '영등포시장', t: 0.45 } },
+  { name: '9호선', p1: { from: '국회의사당', to: '여의도', t: 0.45 }, p2: { from: '노량진', to: '샛강', t: 0.45 } },
+  { name: '7호선', p1: { from: '면목', to: '사가정', t: 0.45 }, p2: { from: '중곡', to: '용마산', t: 0.45 } },
+  { name: '8호선', p1: { from: '잠실', to: '몽촌토성', t: 0.45 }, p2: { from: '천호', to: '강동구청', t: 0.45 } },
+  { name: '1호선', p1: { from: '신도림', to: '영등포', t: 0.45 }, p2: { from: '노량진', to: '대방', t: 0.45 } }
+];
+
+const HJ = {
+  active: false, mode: null,            // 'practice' | 'online'
+  roundState: 'idle',                   // idle | waiting | playing | over
+  ws: null, wsOpen: false, clientId: 0,
+  room: null, seat: 1, opponentName: '상대', oppTrainKey: 'srt',
+  round: 0, courseName: '',
+  p: null, o: null,
+  oppNet: null, netTimer: 0, sentStates: 0, recvStates: 0,
+  bounceUntil: 0, result: null, rematchRequested: false, oppRematch: false,
+  ai: { field: null, fieldTarget: -1, fieldTimer: 0, jumpCooldown: 0, dodgeCooldown: 0, nextJumpTtc: 0.34 },
+  beacon: null, now: 0, jumps: 0
+};
+
+// ---------------------------------------------------------------------------
+// 머리잡기 기차 상태 (트레일·편성·점프 웨이브)
+// ---------------------------------------------------------------------------
+function createHjTrain(trainKey, start, remote) {
+  const spec = TRAINS[trainKey] || TRAINS.ktx;
+  const g = game.graph;
+  const st = {
+    trainKey: spec.id, spec,
+    from: g.idByName.get(start.from), to: g.idByName.get(start.to), t: start.t === undefined ? 0 : start.t,
+    velocity: 0, x: 0, z: 0, heading: 0,
+    y: 0, jumpT: -1, jumpDur: HJ_CFG.jumpDur, jumpPeak: 0, jumpMul: 1,
+    fuel: spec.fuelMax, boostEnergy: CONFIG.boostMax, boosting: false,
+    trail: [], odo: 0, maxOdo: 0, count: 2, group: null, meshes: [],
+    input: { throttle: false, brake: false, boost: false }, speedCap: 1,
+    gradeP: 0, grade: steepMultipliers(0), remote: !!remote, hist: [], isAi: false,
+    fromLabel: start.from, toLabel: start.to
+  };
+  if (st.from === undefined || st.to === undefined) {
+    console.warn('HJ start station missing', start);
+    st.from = 0; st.to = g.nodes[0].neighbors[0].to; st.t = 0;
+  }
+  hjComputePos(st);
+  hjInitTrail(st);
+  const grp = new THREE.Group();
+  const loco = createLocomotiveModel(spec); grp.add(loco);
+  const car = createCarModel(spec, false); grp.add(car);
+  st.meshes = [loco, car];
+  st.group = grp;
+  scene.add(grp);
+  hjUpdateConsist(st);
+  return st;
+}
+function hjComputePos(st) {
+  const g = game.graph, a = g.nodes[st.from], b = g.nodes[st.to];
+  st.x = a.x + (b.x - a.x) * st.t;
+  st.z = a.z + (b.z - a.z) * st.t;
+  st.heading = Math.atan2(b.x - a.x, b.z - a.z);
+}
+function hjInitTrail(st) {
+  st.trail = []; st.odo = 0; st.maxOdo = 0;
+  const hx = Math.sin(st.heading), hz = Math.cos(st.heading);
+  st.trail.push({ x: st.x, z: st.z, d: 0 });
+  for (let k = 1; k <= TRAIL_MAX + 10; k++) st.trail.push({ x: st.x - hx * k, z: st.z - hz * k, d: -k });
+}
+function hjRecordTrail(st) {
+  if (st.odo > st.maxOdo + 0.5) {
+    st.maxOdo = st.odo;
+    st.trail.unshift({ x: st.x, z: st.z, d: st.odo });
+    while (st.trail.length > 2 && st.trail[st.trail.length - 1].d < st.odo - TRAIL_MAX) st.trail.pop();
+  }
+}
+function hjSampleTrail(st, d, out) {
+  const t = st.trail, n = t.length;
+  if (n < 2) { out.x = st.x; out.z = st.z; out.dx = 0; out.dz = 1; return out; }
+  if (d >= t[0].d) {
+    out.x = t[0].x; out.z = t[0].z;
+    out.dx = t[0].x - t[1].x; out.dz = t[0].z - t[1].z;
+    return out;
+  }
+  if (d <= t[n - 1].d) {
+    out.x = t[n - 1].x; out.z = t[n - 1].z;
+    out.dx = t[n - 2].x - t[n - 1].x; out.dz = t[n - 2].z - t[n - 1].z;
+    return out;
+  }
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (t[mid].d > d) lo = mid; else hi = mid;
+  }
+  const a = t[lo], b = t[hi];
+  const f = (a.d - d) / (a.d - b.d || 1);
+  out.x = a.x + (b.x - a.x) * f;
+  out.z = a.z + (b.z - a.z) * f;
+  out.dx = a.x - b.x; out.dz = a.z - b.z;
+  return out;
+}
+// 객차 i 의 높이: 기관차가 먼저 뛰고 0.10초 간격으로 뒤 객차가 웨이브처럼 따라 뛴다.
+function hjCarY(st, i, now) {
+  if (i <= 0) return st.y;
+  if (st.remote) {
+    const target = now - i * HJ_CFG.waveDelay;
+    const h = st.hist;
+    for (let k = h.length - 1; k >= 0; k--) {
+      if (h[k].t <= target) return h[k].y * Math.max(0.7, 1 - i * 0.04);
+    }
+    return 0;
+  }
+  if (st.jumpT < 0) return 0;
+  const u = (st.jumpT - i * HJ_CFG.waveDelay) / st.jumpDur;
+  if (u <= 0 || u >= 1) return 0;
+  return st.jumpPeak * Math.max(0.62, 1 - i * 0.045) * 4 * u * (1 - u);
+}
+function hjUpdateConsist(st) {
+  if (!st || !st.meshes.length) return;
+  const now = HJ.now || (performance.now() / 1000);
+  for (let i = 0; i < st.meshes.length; i++) {
+    const mesh = st.meshes[i];
+    if (i === 0) {
+      mesh.position.set(st.x, TRACK_Y + st.y, st.z);
+      mesh.rotation.y = st.heading;
+    } else {
+      const off = carOffset(i);
+      hjSampleTrail(st, st.odo - off + 0.7, _sa);
+      hjSampleTrail(st, st.odo - off - 0.7, _sb);
+      mesh.position.set((_sa.x + _sb.x) / 2, TRACK_Y + hjCarY(st, i, now), (_sa.z + _sb.z) / 2);
+      const ddx = _sa.x - _sb.x, ddz = _sa.z - _sb.z;
+      if (ddx * ddx + ddz * ddz > 1e-6) mesh.rotation.y = Math.atan2(ddx, ddz);
+    }
+  }
+}
+// 점프 시작 — 내리막 급경사면 점프 높이 +20~35% 보너스
+function hjTryJump(st) {
+  if (!st || st.jumpT >= 0) return false;
+  const gm = steepMultipliers(steepPermille(st.from, st.to, st.velocity));
+  const mul = gm.dir === 'down' ? gm.jumpMul : 1;
+  st.jumpPeak = HJ_CFG.jumpPeak * mul;
+  st.jumpMul = mul;
+  st.jumpDur = HJ_CFG.jumpDur;
+  st.jumpT = 0;
+  return true;
+}
+function hjUpdateJump(st, dt) {
+  if (st.jumpT >= 0) {
+    st.jumpT += dt;
+    if (st.jumpT >= st.jumpDur) { st.jumpT = -1; st.y = 0; }
+    else { const u = st.jumpT / st.jumpDur; st.y = st.jumpPeak * 4 * u * (1 - u); }
+  } else if (!st.remote) st.y = 0;
+}
+function hjOnArriveNode(st, nodeId) {
+  const node = game.graph.nodes[nodeId];
+  const spec = st.spec;
+  if (node && (node.isJunction || MAJOR_STATION_NAMES.has(node.label)) && st.fuel < spec.fuelMax) {
+    st.fuel = Math.min(spec.fuelMax, st.fuel + CONFIG.fuelRefillAtJunction);
+  }
+}
+function hjAdvanceOnGraph(st, deltaDist) {
+  const g = game.graph;
+  let remaining = deltaDist, guard = 0;
+  while (Math.abs(remaining) > 1e-6 && guard++ < 64) {
+    const segLen = edgeLength(g, st.from, st.to);
+    if (remaining > 0) {
+      const distToEnd = (1 - st.t) * segLen;
+      if (remaining < distToEnd) { st.t += remaining / segLen; remaining = 0; }
+      else {
+        remaining -= distToEnd;
+        const prev = st.from, curr = st.to;
+        hjOnArriveNode(st, curr);
+        st.from = curr;
+        st.to = st.isAi ? hjAiChooseNext(st, curr, prev) : choosePlayerNextNode(curr, prev);
+        st.t = 0;
+      }
+    } else {
+      const distToStart = st.t * segLen;
+      const absRem = -remaining;
+      if (absRem < distToStart) { st.t -= absRem / segLen; remaining = 0; }
+      else {
+        remaining += distToStart;
+        const curr = st.from, prev = st.to;
+        hjOnArriveNode(st, curr);
+        const nextBack = st.isAi ? hjAiChooseNext(st, curr, prev) : choosePlayerNextNode(curr, prev);
+        st.from = nextBack; st.to = curr; st.t = 1;
+      }
+    }
+  }
+  hjComputePos(st);
+}
+function hjAdvancePhysics(st, dt, ctrl) {
+  const spec = st.spec;
+  const hasFuel = st.fuel > 0;
+  const boostActive = hasFuel && ctrl.boost && st.boostEnergy > 1 && Math.abs(st.velocity) > 5 * SPEED_SCALE;
+  st.boosting = boostActive;
+  if (boostActive) st.boostEnergy = Math.max(0, st.boostEnergy - CONFIG.boostDrainPerSec * dt);
+  else st.boostEnergy = Math.min(CONFIG.boostMax, st.boostEnergy + spec.boostRegenPerSec * dt);
+
+  const gp = steepPermille(st.from, st.to, st.velocity);
+  const gm = steepMultipliers(gp);
+  st.gradeP = gp; st.grade = gm;
+
+  const cap = st.speedCap || 1;
+  const maxFwd = (hasFuel ? spec.maxForwardSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed) * SPEED_SCALE * gm.speedMul * cap;
+  const maxRev = (hasFuel ? spec.maxReverseSpeed * (boostActive ? spec.boostMultiplier : 1) : CONFIG.fuelEmptyMaxSpeed * 0.7) * SPEED_SCALE * gm.speedMul * cap;
+  const accelBase = spec.accel * SPEED_SCALE * gm.accelMul;
+  const drag = CONFIG.playerCoastDrag * SPEED_SCALE;
+
+  if (ctrl.throttle && !ctrl.brake) {
+    const accel = accelBase * (boostActive ? 1.5 : 1);
+    if (st.velocity > maxFwd) st.velocity = Math.max(maxFwd, st.velocity - drag * 1.5 * dt);
+    else st.velocity = Math.min(maxFwd, st.velocity + accel * dt);
+  } else if (ctrl.brake && !ctrl.throttle) {
+    const brakeAccel = CONFIG.playerBrakeAccel * SPEED_SCALE * (boostActive ? 1.3 : 1);
+    if (st.velocity < -maxRev) st.velocity = Math.min(-maxRev, st.velocity + drag * 1.5 * dt);
+    else st.velocity = Math.max(-maxRev, st.velocity - brakeAccel * dt);
+  } else {
+    if (st.velocity > 0) st.velocity = Math.max(0, st.velocity - drag * dt);
+    else if (st.velocity < 0) st.velocity = Math.min(0, st.velocity + drag * dt);
+  }
+
+  const moveDelta = st.velocity * dt;
+  st.odo += moveDelta;
+  hjAdvanceOnGraph(st, moveDelta);
+  hjRecordTrail(st);
+  const moved = Math.abs(moveDelta);
+  if (moved > 0.0001 && st.fuel > 0) {
+    const drainRate = (spec.fuelDrainPerUnit / SPEED_SCALE) * (boostActive ? spec.fuelBoostDrainMultiplier : 1);
+    st.fuel = Math.max(0, st.fuel - moved * drainRate);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// AI 연습 상대 기차 — 상대에게 홉 거리장으로 달려오고, 가까우면 점프/분기 회피
+// ---------------------------------------------------------------------------
+function hjAiChooseNext(st, currId, prevId) {
+  const g = game.graph, n = g.nodes[currId];
+  const opts = n.neighbors.filter((e) => e.to !== prevId);
+  if (!opts.length) return prevId;
+  if (opts.length === 1) return opts[0].to;
+  const field = HJ.ai.field;
+  let toward = opts[0], towardD = Infinity;
+  for (const e of opts) {
+    const d = field ? field[e.to] : 0;
+    if (d >= 0 && d < towardD) { towardD = d; toward = e; }
+  }
+  const prevNode = g.nodes[prevId];
+  const inAng = Math.atan2(n.z - prevNode.z, n.x - prevNode.x);
+  let straight = opts[0], straightAbs = Infinity;
+  for (const e of opts) {
+    const dn = g.nodes[e.to];
+    let rel = Math.atan2(dn.z - n.z, dn.x - n.x) - inAng;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
+    if (Math.abs(rel) < straightAbs) { straightAbs = Math.abs(rel); straight = e; }
+  }
+  const p = HJ.p;
+  const dist = p ? Math.hypot(p.x - n.x, p.z - n.z) : Infinity;
+  // 회피: 상대가 가까우면 가끔 다른 선로로 비켜 간다
+  if (dist < 250 && HJ.ai.dodgeCooldown <= 0 && Math.random() < HJ_CFG.aiBranchDodge) {
+    HJ.ai.dodgeCooldown = HJ_CFG.aiDodgeCooldown;
+    const others = opts.filter((e) => e.to !== toward.to);
+    if (others.length) return others[Math.floor(Math.random() * others.length)].to;
+  }
+  const fStraight = field ? field[straight.to] : -1;
+  const fToward = field ? field[toward.to] : -1;
+  if (fStraight >= 0 && fToward >= 0 && fStraight <= fToward + 1) return straight.to;
+  return toward.to;
+}
+function hjUpdateAi(o, p, dt) {
+  const g = game.graph, ai = HJ.ai;
+  const targetNode = p.velocity < -1 ? p.from : p.to;
+  ai.fieldTimer -= dt; ai.jumpCooldown -= dt; ai.dodgeCooldown -= dt;
+  if (ai.fieldTarget !== targetNode || ai.fieldTimer <= 0 || !ai.field) {
+    ai.field = bfsDistField(g, targetNode); ai.fieldTarget = targetNode; ai.fieldTimer = 0.45;
+  }
+  o.speedCap = HJ_CFG.aiSpeedCap;
+  o.input.throttle = true; o.input.brake = false; o.input.boost = false;
+  const dist = Math.hypot(p.x - o.x, p.z - o.z);
+  const closing = Math.abs(p.velocity) + Math.abs(o.velocity) + 0.001;
+  if (o.jumpT < 0 && ai.jumpCooldown <= 0 && dist < 150) {
+    const ttc = dist / closing;
+    if (ttc < ai.nextJumpTtc) {
+      if (hjTryJump(o)) {
+        ai.jumpCooldown = 1.5;
+        ai.nextJumpTtc = 0.30 + Math.random() * 0.24;   // 0.30~0.54초 뒤 충돌 예상 때 점프(타이밍에 약간 흔들림)
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 온라인 상대 상태 보간 + 원격 점프 웨이브(히스토리 재생)
+// ---------------------------------------------------------------------------
+function hjUpdateRemoteOpp(dt) {
+  const o = HJ.o; if (!o) return;
+  const net = HJ.oppNet; if (!net) return;
+  const k = 1 - Math.exp(-dt * 16);
+  const dx = net.x - o.x, dz = net.z - o.z;
+  if (Math.hypot(dx, dz) > 80) { o.x = net.x; o.z = net.z; }
+  else { o.x += dx * k; o.z += dz * k; }
+  o.heading = lerpAngle(o.heading, net.heading, k);
+  o.y += (net.y - o.y) * Math.min(1, dt * 30);
+  o.velocity = net.speed; o.fuel = net.fuel;
+  o.fromLabel = net.from; o.toLabel = net.to;
+  o.remoteJumping = !!net.jumping;
+  const now = HJ.now;
+  o.hist.push({ t: now, y: o.y });
+  while (o.hist.length > 2 && o.hist[0].t < now - 1.6) o.hist.shift();
+  // 이동 거리로 궤적(odo)을 누적해 객차가 뒤를 따라오게 한다
+  if (o.lastTrailX === undefined) { o.lastTrailX = o.x; o.lastTrailZ = o.z; }
+  const step = Math.hypot(o.x - o.lastTrailX, o.z - o.lastTrailZ);
+  if (step > 0.5) {
+    o.odo += step;
+    o.lastTrailX = o.x; o.lastTrailZ = o.z;
+    if (o.odo > o.maxOdo + 0.5) {
+      o.maxOdo = o.odo;
+      o.trail.unshift({ x: o.x, z: o.z, d: o.odo });
+      while (o.trail.length > 2 && o.trail[o.trail.length - 1].d < o.odo - TRAIL_MAX) o.trail.pop();
+    }
+  }
+}
+function hjOnState(m) {
+  if (HJ.roundState !== 'playing' && HJ.roundState !== 'over') return;
+  HJ.recvStates++;
+  HJ.oppNet = m;
+  const o = HJ.o; if (!o) return;
+  if (m.train && m.train !== o.trainKey && TRAINS[m.train]) {
+    o.trainKey = m.train; o.spec = TRAINS[m.train];
+    for (const mesh of o.meshes) o.group.remove(mesh);
+    const loco = createLocomotiveModel(o.spec); o.group.add(loco);
+    const car = createCarModel(o.spec, false); o.group.add(car);
+    o.meshes = [loco, car];
+  }
+}
+function hjSendState(dt) {
+  if (!HJ.ws || HJ.ws.readyState !== 1 || HJ.roundState !== 'playing') return;
+  HJ.netTimer -= dt;
+  if (HJ.netTimer > 0) return;
+  HJ.netTimer = 1 / HJ_CFG.stateHz;
+  const p = HJ.p, g = game.graph;
+  try {
+    HJ.ws.send(JSON.stringify({
+      type: 'state', x: +p.x.toFixed(2), z: +p.z.toFixed(2), y: +p.y.toFixed(2),
+      heading: +p.heading.toFixed(3), speed: +p.velocity.toFixed(2), train: p.trainKey,
+      jumping: p.jumpT >= 0, fuel: +p.fuel.toFixed(1),
+      from: g.nodes[p.from].label, to: g.nodes[p.to].label, t: +p.t.toFixed(4)
+    }));
+    HJ.sentStates++;
+  } catch (e) { /* 연결 끊김은 onclose 가 처리 */ }
+}
+
+// ---------------------------------------------------------------------------
+// 판정 — 서버(온라인) / 클라이언트(AI 연습) 같은 규칙
+// ---------------------------------------------------------------------------
+function hjJudgeLocal(p, o) {
+  if (HJ.roundState !== 'playing') return;
+  const now = HJ.now;
+  const dist = Math.hypot(p.x - o.x, p.z - o.z);
+  if (dist > HJ_CFG.hitRadius || now < HJ.bounceUntil) return;
+  const dy = p.y - o.y;
+  if (Math.abs(dy) < HJ_CFG.tieMargin) {
+    HJ.bounceUntil = now + HJ_CFG.bounceCooldown;
+    p.velocity = -p.velocity * 0.55;
+    o.velocity = -o.velocity * 0.55;
+    showToast(`💥 높이 차이가 거의 없어 튕겨났습니다! (높이 ${p.y.toFixed(1)} : ${o.y.toFixed(1)})`);
+    return;
+  }
+  const winner = dy > 0 ? 1 : 2;
+  hjFinishRound({ winner, loser: 3 - winner, reason: 'headjump', y: { 1: +p.y.toFixed(2), 2: +o.y.toFixed(2) }, dist: +dist.toFixed(2), round: HJ.round });
+}
+function hjApplyBounce(m) {
+  const p = HJ.p; if (!p) return;
+  HJ.bounceUntil = HJ.now + (m.cooldown || HJ_CFG.bounceCooldown);
+  p.velocity = -p.velocity * 0.55;
+  if (HJ.mode === 'practice' && HJ.o) HJ.o.velocity = -HJ.o.velocity * 0.55;
+  showToast(`💥 ${(m && m.message) || '높이 차이가 거의 없어 튕겨났습니다!'} (높이 ${p.y.toFixed(1)} : ${HJ.o ? HJ.o.y.toFixed(1) : '-'})`);
+}
+
+// ---------------------------------------------------------------------------
+// 머리잡기 매 프레임 갱신
+// ---------------------------------------------------------------------------
+function hjPlayerJump() {
+  if (game.state !== State.PLAYING || game.selectedMode !== 'headjump' || !HJ.p) return;
+  if (HJ.p.jumpT >= 0) return;
+  if (hjTryJump(HJ.p)) HJ.jumps++;
+}
+function updateHeadjump(dt) {
+  HJ.now = performance.now() / 1000;
+  const p = HJ.p, o = HJ.o;
+  if (!p || !o) return;
+  game.elapsedSec += dt;
+  hjAdvancePhysics(p, dt, p.input);
+  hjUpdateJump(p, dt);
+  if (HJ.mode === 'practice') {
+    hjUpdateAi(o, p, dt);
+    hjAdvancePhysics(o, dt, o.input);
+    hjUpdateJump(o, dt);
+  } else {
+    hjUpdateRemoteOpp(dt);
+  }
+  hjUpdateConsist(p);
+  hjUpdateConsist(o);
+  hjUpdateOppMarker(dt, HJ.now);
+  steepHudUpdate(p, 'headjump');
+  if (HJ.mode === 'practice') hjJudgeLocal(p, o);
+  else hjSendState(dt);
+}
+function hjUpdateOppMarker(dt, time) {
+  if (!ui.labels || !ui.labels.opp) return;
+  if (!HJ.active || !HJ.o || game.selectedMode !== 'headjump' || game.state !== State.PLAYING) {
+    if (HJ.beacon) HJ.beacon.visible = false;
+    ui.labels.opp.style.display = 'none';
+    return;
+  }
+  const o = HJ.o, p = HJ.p;
+  if (HJ.beacon) {
+    HJ.beacon.visible = true;
+    const bob = Math.sin(time * 4) * 1.2;
+    HJ.beacon.position.set(o.x, TRACK_Y + o.y + bob, o.z);
+    HJ.beacon.userData.cone.rotation.y = time * 1.6;
+    const s = 15 + Math.sin(time * 5) * 3;
+    HJ.beacon.userData.glow.scale.set(s, s, 1);
+  }
+  const dist = Math.hypot(o.x - p.x, o.z - p.z);
+  const dy = p.y - o.y;
+  const cmp = dy > HJ_CFG.tieMargin ? '내가 높음 ▲' : (dy < -HJ_CFG.tieMargin ? '상대가 높음 ▼' : '높이 비슷 =');
+  ui.labels.opp.textContent = `🔻 상대 · ${Math.round(dist)} · 높이 ${o.y.toFixed(1)} (${cmp})`;
+  placeLabel(ui.labels.opp, o.x, TRACK_Y + o.y + 32, o.z, true);
+  ui.labels.opp.style.display = 'block';
+}
+function syncHjHud() {
+  const p = HJ.p, o = HJ.o;
+  if (!p || !ui.hjHeightTxt) return;
+  const spec = p.spec;
+  ui.hudTime.textContent = formatTime(game.elapsedSec);
+  ui.hudSpeed.textContent = Math.round(Math.abs(p.velocity) / SPEED_SCALE) + ' km/h';
+  const fuelPct = Math.round((p.fuel / spec.fuelMax) * 100);
+  ui.fuelLabel.textContent = fuelPct <= 0 ? '연료 고갈! 비상 저속 주행' : `연료 ${fuelPct}% · ${spec.name}`;
+  ui.fuelFill.style.width = clamp(fuelPct, 0, 100) + '%';
+  ui.fuelFill.classList.toggle('low', fuelPct <= 25);
+  const bPct = Math.round(p.boostEnergy);
+  ui.boostFill.style.width = clamp(bPct, 0, 100) + '%';
+  ui.boostLabel.textContent = `부스터 ${bPct}%`;
+  ui.hjRoundTxt.textContent = `R${HJ.round}`;
+  const oy = o ? o.y : 0;
+  const dy = p.y - oy;
+  const cls = dy > HJ_CFG.tieMargin ? 'up' : (dy < -HJ_CFG.tieMargin ? 'down' : '');
+  ui.hjHeightTxt.className = 'hj-h-y' + (cls ? ' ' + cls : '');
+  ui.hjHeightTxt.textContent = `높이 ${p.y.toFixed(1)} : ${oy.toFixed(1)}` + (p.jumpT >= 0 ? ' ⤒' : '');
+  if (o) {
+    const d = Math.hypot(o.x - p.x, o.z - p.z);
+    ui.hjOppTxt.textContent = `상대 ${Math.round(d)}` + ((o.jumpT >= 0 || o.remoteJumping) ? ' ⤒' : '');
+  }
+  ui.trainBadge.textContent = spec.name;
+  ui.trainBadge.classList.toggle('srt', spec.id === 'srt');
+}
+
+// ---------------------------------------------------------------------------
+// 라운드 시작 / 종료 / 결과
+// ---------------------------------------------------------------------------
+function hjStartRound(start, starts, seat) {
+  clearDynamic();                                  // AI 추격전 편성·추격 열차 정리
+  if (markerGroup) markerGroup.visible = false;
+  game.chasers = []; vehicleMeshes.length = 0;
+  game.graph = buildMetroGraph();
+  game.collectedCars = 0; game.carPickupNodeId = null; game.carPickupNode = null;
+  game.branchChoices.clear(); game.branchPulse = 0; game.upcoming = null;
+  removeBranchViz();
+  if (ui.branchHud) ui.branchHud.classList.add('hidden');
+  _branchHudSig = '';
+  game.elapsedSec = 0; game.switchCount = 0; game.minChaserDist = Infinity;
+  game.nearMissCooldown = 0; game.fuelWarned = false;
+  game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+
+  HJ.seat = seat;
+  HJ.p = createHjTrain(game.selectedTrain, start, false);
+  HJ.p.isAi = false;
+  const oppKey = HJ.mode === 'online'
+    ? (TRAINS[HJ.oppTrainKey] ? HJ.oppTrainKey : 'srt')
+    : (game.selectedTrain === 'ktx' ? 'srt' : 'ktx');
+  const oppStart = starts[String(3 - seat)] || starts.p2 || starts['2'];
+  if (HJ.mode === 'online') {
+    HJ.o = createHjTrain(oppKey, oppStart, true);
+  } else {
+    HJ.o = createHjTrain(oppKey, oppStart, false);
+    HJ.o.isAi = true;
+    HJ.ai.field = null; HJ.ai.fieldTarget = -1; HJ.ai.fieldTimer = 0;
+    HJ.ai.jumpCooldown = 1.1; HJ.ai.dodgeCooldown = 0;
+    HJ.ai.nextJumpTtc = 0.30 + Math.random() * 0.22;
+  }
+  // 내 기차를 game.player 별칭으로 둬 기존 카메라·라벨·분기(Q)·미니맵을 그대로 재사용
+  game.player = HJ.p;
+  HJ.active = true; HJ.roundState = 'playing'; HJ.result = null; HJ.bounceUntil = 0;
+  HJ.oppNet = null; HJ.netTimer = 0; HJ.sentStates = 0; HJ.recvStates = 0;
+  HJ.now = performance.now() / 1000;
+  STEEP.lastToastKey = '';
+  game.selectedMode = 'headjump';
+  game.state = State.PLAYING;
+  game.cam.yaw = HJ.p.heading + Math.PI; game.cam.yawOffset = 0; game.cam.pitch = 0.38; game.cam.dist = 40; game.cam.initialized = false;
+  document.body.classList.add('mode-headjump');
+  document.body.classList.remove('in-menu');
+  ui.overlay.classList.add('hidden');
+  ui.hint.textContent = 'W/S 전진·후진 · Space 점프 · Shift 부스터 · Q 선로 전환(Shift+Q 역순) · 드래그 회전 · 휠 줌 · V 시점';
+  if (ui.boostSub) ui.boostSub.textContent = '부스터 Shift';
+  if (ui.boostKeyHint) ui.boostKeyHint.textContent = 'Shift';
+  updateBadge();
+  hjUpdateConsist(HJ.p); hjUpdateConsist(HJ.o);
+  syncHjHud();
+  layoutMinimap();
+  showToast(HJ.mode === 'online' ? `⚔ ${HJ.opponentName} 등장! Space 점프 · Shift 부스터` : '🤖 AI 연습 시작! Space 점프로 상대보다 높이 떠라');
+}
+function hjHideGameLayers() {
+  if (HJ.beacon) HJ.beacon.visible = false;
+  if (ui.labels && ui.labels.opp) ui.labels.opp.style.display = 'none';
+  if (ui.steepBadge) ui.steepBadge.classList.add('hidden');
+  if (game.state === State.OVER || game.state === State.PLAYING) { /* HUD는 body.in-menu 로 숨김 */ }
+}
+function hjFinishRound(ev) {
+  if (HJ.roundState === 'over') return;
+  HJ.roundState = 'over';
+  HJ.result = ev;
+  game.state = State.OVER;
+  if (HJ.p) { HJ.p.input.throttle = false; HJ.p.input.brake = false; HJ.p.input.boost = false; }
+  game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+  hjHideGameLayers();
+  const isOnline = HJ.mode === 'online';
+  const mySeat = isOnline ? HJ.seat : 1;
+  const win = ev.winner === mySeat;
+  const myY = +((ev.y && ev.y[mySeat]) || 0), opY = +((ev.y && ev.y[3 - mySeat]) || 0);
+  const oppName = isOnline ? (HJ.opponentName || '상대') : 'AI 기차';
+  ui.hjResKicker.textContent = `ROUND ${HJ.round} · ${HJ.courseName ? HJ.courseName + ' · ' : ''}${isOnline ? '온라인 1:1' : 'AI 연습'}`;
+  ui.hjResTitle.textContent = win ? '승리! 🏆' : '패배… 💀';
+  ui.hjResTitle.className = win ? 'win' : 'lose';
+  ui.hjResSub.innerHTML = (win
+    ? `내 높이 <b>${myY.toFixed(1)}</b> vs ${oppName} <b>${opY.toFixed(1)}</b> — 상대를 머리로 내려앉혔습니다!`
+    : `내 높이 <b>${myY.toFixed(1)}</b> vs ${oppName} <b>${opY.toFixed(1)}</b> — 상대에게 머리를 밟혔습니다.`);
+  ui.modeStep.classList.add('hidden'); ui.trainStep.classList.add('hidden'); ui.headjumpStep.classList.add('hidden');
+  ui.hjResult.classList.remove('hidden');
+  ui.overlay.classList.remove('hidden');
+  document.body.classList.add('in-menu');
+  ui.btnHjRematch.classList.remove('hidden');
+  ui.btnHjRematch.textContent = isOnline ? '재대결 요청' : '재대결';
+  ui.btnHjResultMenu.textContent = '머리잡기 메뉴로';
+  ui.hjResStatus.textContent = isOnline ? '재대결을 누르면 상대에게 요청이 갑니다.' : '다시 뛰어올라 상대 머리 위를 차지해 보세요!';
+  ui.hjResStatus.className = 'hj-status';
+  HJ.rematchRequested = false; HJ.oppRematch = false;
+}
+function hjShowNotice(titleText, subText, opts) {
+  opts = opts || {};
+  HJ.roundState = 'over';
+  game.state = State.OVER;
+  hjHideGameLayers();
+  ui.hjResKicker.textContent = `ROUND ${HJ.round || 1} · 머리잡기`;
+  ui.hjResTitle.textContent = titleText;
+  ui.hjResTitle.className = opts.cls || 'gone';
+  ui.hjResSub.textContent = subText;
+  ui.modeStep.classList.add('hidden'); ui.trainStep.classList.add('hidden'); ui.headjumpStep.classList.add('hidden');
+  ui.hjResult.classList.remove('hidden');
+  ui.overlay.classList.remove('hidden');
+  document.body.classList.add('in-menu');
+  ui.btnHjRematch.classList.toggle('hidden', !opts.rematch);
+  ui.btnHjResultMenu.textContent = opts.menuLabel || '머리잡기 메뉴로';
+  ui.hjResStatus.textContent = opts.status || '';
+  ui.hjResStatus.className = 'hj-status';
+}
+
+// ---------------------------------------------------------------------------
+// 머리잡기 메뉴 · 서버 WebSocket(/train3d/ws) 클라이언트
+// ---------------------------------------------------------------------------
+function hjSetStatus(html, cls) {
+  if (!ui.hjStatus) return;
+  ui.hjStatus.innerHTML = html || '';
+  ui.hjStatus.className = 'hj-status' + (cls ? ' ' + cls : '');
+}
+function hjShowCancel(on) { if (ui.btnHjCancel) ui.btnHjCancel.classList.toggle('hidden', !on); }
+function hjWsUrl() {
+  if (location.protocol !== 'http:' && location.protocol !== 'https:') return null;
+  return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/train3d/ws';
+}
+function hjCloseWs(sendLeave) {
+  const ws = HJ.ws;
+  HJ.ws = null; HJ.wsOpen = false;
+  if (!ws) return;
+  ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+  try { if (sendLeave && ws.readyState === 1) ws.send(JSON.stringify({ type: 'leave' })); } catch (e) { /* 무시 */ }
+  try { ws.close(); } catch (e) { /* 무시 */ }
+}
+function hjOnWsClose() {
+  HJ.ws = null; HJ.wsOpen = false;
+  if (HJ.roundState === 'playing') {
+    hjShowNotice('연결이 끊겼습니다', '서버와의 연결이 끊어졌습니다. 머리잡기 메뉴에서 다시 매칭해 주세요.', { rematch: false });
+  } else if (HJ.roundState === 'waiting') {
+    HJ.roundState = 'idle';
+    hjShowCancel(false);
+    hjSetStatus('서버 연결이 끊어졌습니다. 다시 시도해 주세요.', 'err');
+  } else if (HJ.roundState === 'over' && !ui.hjResult.classList.contains('hidden')) {
+    ui.hjResStatus.textContent = '서버와의 연결이 끊어졌습니다.';
+  }
+}
+function hjEnsureWs() {
+  return new Promise((resolve, reject) => {
+    if (HJ.ws && HJ.ws.readyState === 1) return resolve(HJ.ws);
+    const url = hjWsUrl();
+    if (!url) return reject(new Error('온라인 대전은 배포 주소(http/https)에서만 열립니다.'));
+    hjCloseWs(false);
+    let ws;
+    try { ws = new WebSocket(url); } catch (e) { return reject(new Error('WebSocket 을 열 수 없습니다.')); }
+    HJ.ws = ws; HJ.wsOpen = false;
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      hjCloseWs(false);
+      reject(new Error('서버 연결 시간 초과'));
+    }, 60000);
+    ws.onopen = () => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      HJ.wsOpen = true;
+      resolve(ws);
+    };
+    ws.onerror = () => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      reject(new Error('서버에 연결하지 못했습니다'));
+    };
+    ws.onclose = () => {
+      if (HJ.ws === ws) { HJ.ws = null; HJ.wsOpen = false; hjOnWsClose(); }
+      if (!settled) { settled = true; clearTimeout(timer); reject(new Error('서버 연결이 닫혔습니다')); }
+    };
+    ws.onmessage = (ev) => {
+      let m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (HJ.ws === ws) hjOnMessage(m);
+    };
+  });
+}
+function hjOnMessage(m) {
+  if (!m || typeof m !== 'object') return;
+  const t = m.type;
+  if (t === 'hello') { HJ.clientId = m.id; return; }
+  if (t === 'queued') {
+    hjSetStatus(`${m.message || '상대를 찾는 중…'} — 상대가 들어오면 자동으로 시작됩니다.`);
+    hjShowCancel(true);
+    return;
+  }
+  if (t === 'room_created') {
+    HJ.room = m.room; HJ.seat = 1;
+    hjSetStatus(`방 코드 <b>${m.room}</b><br>친구에게 이 코드를 알려 주세요. 상대 입장 대기 중…`, 'ok');
+    hjShowCancel(true);
+    return;
+  }
+  if (t === 'matched' || t === 'round_start') { hjOnMatched(m); return; }
+  if (t === 'state') { hjOnState(m); return; }
+  if (t === 'bounce') { hjApplyBounce(m); return; }
+  if (t === 'match_result') { hjFinishRound(m); return; }
+  if (t === 'rematch_wait') {
+    HJ.rematchRequested = true;
+    if (ui.hjResStatus) ui.hjResStatus.textContent = m.message || '상대의 재대결 수락을 기다리는 중…';
+    return;
+  }
+  if (t === 'rematch_request') {
+    HJ.oppRematch = true;
+    if (HJ.roundState === 'over' && ui.hjResStatus) ui.hjResStatus.textContent = '상대가 재대결을 신청했습니다. [재대결 요청]을 눌러 주세요.';
+    return;
+  }
+  if (t === 'opponent_left') {
+    if (HJ.roundState === 'playing') {
+      hjShowNotice('상대가 나갔습니다', '상대가 방을 나갔거나 연결이 끊겼습니다. 머리잡기 메뉴에서 빠른 매칭으로 다시 도전해 보세요.', { rematch: false });
+    } else if (HJ.roundState === 'over') {
+      if (ui.hjResStatus) ui.hjResStatus.textContent = '상대가 방을 나갔습니다.';
+      ui.btnHjRematch.classList.add('hidden');
+    } else {
+      HJ.seat = 1; HJ.room = null;
+      hjShowCancel(false);
+      hjSetStatus(m.message || '상대가 나갔습니다.');
+    }
+    return;
+  }
+  if (t === 'left' || t === 'pong') return;
+  if (t === 'error') {
+    if (HJ.roundState === 'waiting' || game.menuStep === 'headjump') hjSetStatus(m.message || m.code || '오류가 발생했습니다.', 'err');
+    if (HJ.roundState === 'waiting') { HJ.roundState = 'idle'; hjShowCancel(false); }
+    return;
+  }
+}
+function hjOnMatched(m) {
+  HJ.room = m.room; HJ.seat = m.you;
+  HJ.opponentName = (m.opponent && m.opponent.name) || '상대';
+  HJ.oppTrainKey = (m.opponent && m.opponent.train) || 'srt';
+  HJ.round = m.round || 1;
+  HJ.courseName = m.course || '';
+  HJ.mode = 'online'; HJ.active = true;
+  HJ.oppNet = null; HJ.netTimer = 0;
+  hjShowCancel(false);
+  hjStartRound(m.start, m.starts, m.you);
+}
+function hjQuickMatch() {
+  if (game.menuStep !== 'headjump') showHeadjumpStep();
+  HJ.roundState = 'waiting';
+  hjShowCancel(true);
+  hjSetStatus('서버에 연결하는 중…<br><small>Render 무료 서버는 첫 접속에 30~50초 걸릴 수 있습니다.</small>');
+  hjEnsureWs().then((ws) => {
+    hjSetStatus('상대를 찾는 중…');
+    ws.send(JSON.stringify({ type: 'quick_match', name: '기차기사', train: game.selectedTrain }));
+  }).catch((err) => {
+    HJ.roundState = 'idle'; hjShowCancel(false);
+    hjSetStatus((err && err.message ? err.message : '서버에 연결하지 못했습니다.') + ' — 잠시 후 다시 시도해 주세요.', 'err');
+  });
+}
+function hjCreateRoom(codeArg) {
+  if (codeArg !== undefined && ui.hjRoomInput) ui.hjRoomInput.value = String(codeArg || '');
+  const code = ((ui.hjRoomInput && ui.hjRoomInput.value) || '').trim().toUpperCase();
+  if (code && !/^[A-Z0-9]{4,6}$/.test(code)) { hjSetStatus('방 코드는 영문·숫자 4~6자리여야 합니다.', 'err'); return; }
+  HJ.roundState = 'waiting';
+  hjShowCancel(true);
+  hjSetStatus('서버에 연결하는 중…<br><small>Render 무료 서버는 첫 접속에 30~50초 걸릴 수 있습니다.</small>');
+  hjEnsureWs().then((ws) => {
+    hjSetStatus('방을 만드는 중…');
+    ws.send(JSON.stringify({ type: 'create_room', room: code, name: '기차기사', train: game.selectedTrain }));
+  }).catch((err) => {
+    HJ.roundState = 'idle'; hjShowCancel(false);
+    hjSetStatus((err && err.message ? err.message : '서버에 연결하지 못했습니다.') + ' — 잠시 후 다시 시도해 주세요.', 'err');
+  });
+}
+function hjJoinRoom(codeArg) {
+  if (codeArg !== undefined && ui.hjRoomInput) ui.hjRoomInput.value = String(codeArg || '');
+  const code = ((ui.hjRoomInput && ui.hjRoomInput.value) || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4,6}$/.test(code)) { hjSetStatus('참여할 방 코드(영문·숫자 4~6자리)를 입력해 주세요.', 'err'); return; }
+  HJ.roundState = 'waiting';
+  hjShowCancel(true);
+  hjSetStatus('서버에 연결하는 중…<br><small>Render 무료 서버는 첫 접속에 30~50초 걸릴 수 있습니다.</small>');
+  hjEnsureWs().then((ws) => {
+    hjSetStatus('방에 들어가는 중…');
+    ws.send(JSON.stringify({ type: 'join_room', room: code, name: '기차기사', train: game.selectedTrain }));
+  }).catch((err) => {
+    HJ.roundState = 'idle'; hjShowCancel(false);
+    hjSetStatus((err && err.message ? err.message : '서버에 연결하지 못했습니다.') + ' — 잠시 후 다시 시도해 주세요.', 'err');
+  });
+}
+function hjCancelWait() {
+  hjCloseWs(true);
+  HJ.roundState = 'idle';
+  HJ.room = null; HJ.seat = 1;
+  hjShowCancel(false);
+  hjSetStatus('매칭을 취소했습니다.');
+}
+function hjStartPractice() {
+  hjCloseWs(true);
+  HJ.mode = 'practice'; HJ.active = true; HJ.round = 1;
+  HJ.opponentName = 'AI 기차';
+  const c = HJ_COURSES[Math.floor(Math.random() * HJ_COURSES.length)];
+  HJ.courseName = c.name;
+  hjStartRound(c.p1, { '1': c.p1, '2': c.p2 }, 1);
+}
+function hjRematch() {
+  if (HJ.roundState !== 'over') return;
+  if (HJ.mode === 'practice') {
+    const c = HJ_COURSES[Math.floor(Math.random() * HJ_COURSES.length)];
+    HJ.round += 1; HJ.courseName = c.name;
+    hjStartRound(c.p1, { '1': c.p1, '2': c.p2 }, 1);
+    return;
+  }
+  if (HJ.mode === 'online') {
+    if (!HJ.ws || HJ.ws.readyState !== 1) { ui.hjResStatus.textContent = '서버 연결이 끊어져 재대결할 수 없습니다.'; return; }
+    HJ.rematchRequested = true;
+    try { HJ.ws.send(JSON.stringify({ type: 'rematch' })); } catch (e) { /* 무시 */ }
+    ui.hjResStatus.textContent = HJ.oppRematch ? '재대결 시작 중…' : '상대의 재대결 수락을 기다리는 중…';
+  }
+}
+function hjCleanup() {
+  if (HJ.p && HJ.p.group) { scene.remove(HJ.p.group); disposeObject3D(HJ.p.group); }
+  if (HJ.o && HJ.o.group) { scene.remove(HJ.o.group); disposeObject3D(HJ.o.group); }
+  HJ.p = null; HJ.o = null; HJ.oppNet = null;
+  HJ.active = false; HJ.roundState = 'idle'; HJ.mode = null; HJ.result = null;
+  HJ.room = null; HJ.rematchRequested = false; HJ.oppRematch = false;
+  if (HJ.beacon) HJ.beacon.visible = false;
+  if (ui.labels && ui.labels.opp) ui.labels.opp.style.display = 'none';
+  if (ui.steepBadge) ui.steepBadge.classList.add('hidden');
+  if (ui.hjResult) ui.hjResult.classList.add('hidden');
+  document.body.classList.remove('mode-headjump');
+  removeBranchViz();
+  if (ui.branchHud) ui.branchHud.classList.add('hidden');
+  if (ui.hint) ui.hint.textContent = 'W/S 전진·후진 · Space 부스터 · Q 선로 전환(Shift+Q 역순) · 드래그 회전 · 휠 줌 · V 시점';
+  if (ui.boostSub) ui.boostSub.textContent = '부스터';
+  if (ui.boostKeyHint) ui.boostKeyHint.textContent = 'Space';
+}
+function hjBackToMenu() {
+  hjCloseWs(true);
+  hjCleanup();
+  game.state = State.MENU;
+  showHeadjumpStep();
+}
+function syncHjTrainButtons() {
+  if (!ui.hjTrains) return;
+  ui.hjTrains.forEach((el) => el.classList.toggle('selected', el.dataset.hjTrain === game.selectedTrain));
+}
+function showHeadjumpStep() {
+  game.menuStep = 'headjump';
+  game.selectedMode = 'headjump';
+  ui.modeStep.classList.add('hidden');
+  ui.trainStep.classList.add('hidden');
+  ui.headjumpStep.classList.remove('hidden');
+  ui.hjResult.classList.add('hidden');
+  ui.resultGrid.classList.add('hidden');
+  ui.overlay.classList.remove('hidden');
+  document.body.classList.add('in-menu');
+  ui.kicker.textContent = '머리잡기 · 1:1 HEAD-JUMP BATTLE';
+  ui.title.innerHTML = '머리<span>잡기</span>';
+  ui.sub.textContent = '서울 350역에서 두 기차가 정면으로 만난다. Space 로 뛰어올라 상대보다 높이 있으면 살아남고, 아래 기차는 즉사!';
+  syncHjTrainButtons();
+  if (!HJ.wsOpen) hjSetStatus('');
+  if (ui.hjResult) ui.hjResult.classList.add('hidden');
+}
+function createOppBeacon() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: 0xff9d2e, toneMapped: false, fog: false });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.2, 4), mat);
+  cone.rotation.x = Math.PI;          // 꼭짓점이 아래(상대 기차)를 가리킨다
+  cone.position.y = 11.5;
+  g.add(cone);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.8, 46, 12, 1, true), beamMat);
+  beam.position.y = 11.5 + 23;
+  g.add(beam);
+  if (!GLOW_TEX) GLOW_TEX = makeGlowTexture();
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xffa940, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
+  glow.scale.set(16, 16, 1); glow.position.y = 11.5;
+  g.add(glow);
+  g.userData = { cone, glow };
+  g.visible = false;
+  scene.add(g);
+  return g;
 }
 
 // ============================================================================
@@ -2330,9 +3494,10 @@ function updateCamera(dt, time) {
       const totalDist = cam.dist + consistRear() * 1.12 + 4;
       const horiz = totalDist * Math.cos(cam.pitch);
       const vert = totalDist * Math.sin(cam.pitch);
-      _v2.set(p.x + Math.sin(cam.yaw) * horiz, TRACK_Y + vert + 3.5, p.z + Math.cos(cam.yaw) * horiz);
+      const jumpY = (game.selectedMode === 'headjump' && game.player.y) ? game.player.y : 0;
+      _v2.set(p.x + Math.sin(cam.yaw) * horiz, TRACK_Y + vert + 3.5 + jumpY * 0.45, p.z + Math.cos(cam.yaw) * horiz);
       const ahead = 12 + totalDist * 0.18;
-      _v3.set(p.x + Math.sin(p.heading) * ahead, TRACK_Y + 6, p.z + Math.cos(p.heading) * ahead);
+      _v3.set(p.x + Math.sin(p.heading) * ahead, TRACK_Y + 6 + jumpY * 0.55, p.z + Math.cos(p.heading) * ahead);
       if (!cam.initialized) {
         camera.position.copy(_v2);
         cam.look.copy(_v3);
@@ -2417,32 +3582,75 @@ function initUi() {
   };
   ui.branchLabels = Array.from({ length: 8 }, (_, i) => document.getElementById('lblBr' + i));
   ui.branchHud = document.getElementById('branchHud');
+  // 머리잡기 메뉴·결과·HUD
+  ui.headjumpStep = document.getElementById('headjumpStep');
+  ui.hjStatus = document.getElementById('hjStatus');
+  ui.hjRoomInput = document.getElementById('hjRoomInput');
+  ui.hjResult = document.getElementById('hjResult');
+  ui.hjResKicker = document.getElementById('hjResKicker');
+  ui.hjResTitle = document.getElementById('hjResTitle');
+  ui.hjResSub = document.getElementById('hjResSub');
+  ui.hjResStatus = document.getElementById('hjResStatus');
+  ui.btnHjQuick = document.getElementById('btnHjQuick');
+  ui.btnHjPractice = document.getElementById('btnHjPractice');
+  ui.btnHjCreate = document.getElementById('btnHjCreate');
+  ui.btnHjJoin = document.getElementById('btnHjJoin');
+  ui.btnHjCancel = document.getElementById('btnHjCancel');
+  ui.btnHjMenuBack = document.getElementById('btnHjMenuBack');
+  ui.btnHjRematch = document.getElementById('btnHjRematch');
+  ui.btnHjResultMenu = document.getElementById('btnHjResultMenu');
+  ui.hjTrains = Array.from(document.querySelectorAll('.hj-train'));
+  ui.hjRoundTxt = document.getElementById('hjRoundTxt');
+  ui.hjHeightTxt = document.getElementById('hjHeightTxt');
+  ui.hjOppTxt = document.getElementById('hjOppTxt');
+  ui.steepBadge = document.getElementById('steepBadge');
+  ui.btnJump = document.getElementById('btnJump');
+  ui.boostSub = document.getElementById('boostSub');
+  ui.boostKeyHint = document.getElementById('boostKeyHint');
+  ui.hint = document.getElementById('hint');
+  ui.labels.opp = document.getElementById('lblOpp');
+  ui.steepLabels = [0, 1, 2, 3].map((i) => document.getElementById('lblSteep' + i));
 }
-function showToast(text) {
+function showToast(text, cls) {
   if (!ui.toast) return;
   ui.toast.textContent = text;
-  ui.toast.classList.add('show');
-  toastTimer = 2.4;
+  ui.toast.className = 'show' + (cls ? ' ' + cls : '');
+  toastTimer = cls === 'steep-down' || cls === 'steep-up' ? 3.0 : 2.4;
 }
 let toastTimer = 0;
 
 function showModeStep() {
+  if (HJ.active || HJ.p) hjCleanup();
+  hjCloseWs(true);
   game.menuStep = 'mode';
   ui.modeStep.classList.remove('hidden');
   ui.trainStep.classList.add('hidden');
+  ui.headjumpStep.classList.add('hidden');
+  ui.hjResult.classList.add('hidden');
   ui.resultGrid.classList.add('hidden');
   ui.kicker.textContent = 'SEOUL METRO SURVIVAL · 3D';
   ui.title.innerHTML = '기차게임 <span>3D</span>';
   ui.sub.textContent = '먼저 게임 모드를 골라주세요.';
   ui.btnStart.textContent = '출발하기 ▶';
+  document.body.classList.add('in-menu');
 }
 function showTrainStep() {
   game.menuStep = 'train';
   ui.modeStep.classList.add('hidden');
   ui.trainStep.classList.remove('hidden');
+  ui.headjumpStep.classList.add('hidden');
+  ui.hjResult.classList.add('hidden');
+  document.body.classList.add('in-menu');
 }
 function selectMode(id) {
+  if (id === 'headjump') {
+    game.selectedMode = 'headjump';
+    showHeadjumpStep();
+    return;
+  }
   if (id !== 'ai-chase') return;
+  if (HJ.active || HJ.p) hjCleanup();
+  hjCloseWs(true);
   game.selectedMode = id;
   ui.kicker.textContent = 'AI 추격전 · SEOUL METRO SURVIVAL';
   ui.title.innerHTML = 'AI <span>추격전</span>';
@@ -2454,6 +3662,7 @@ function selectTrain(id) {
   game.selectedTrain = id;
   safeStorageSet(CONFIG.storageTrainKey, id);
   ui.trainCards.forEach((el) => el.classList.toggle('selected', el.dataset.train === id));
+  if (ui.hjTrains) syncHjTrainButtons();
   updateBadge();
 }
 function updateBadge() {
@@ -2556,6 +3765,8 @@ function updateLabels(dt) {
       placeLabel(el, n.x, TRACK_Y + 18, n.z, false);
     } else el.style.display = 'none';
   }
+  // 5) 급경사(급구배) 구간 3D 배지 (⚡ 급경사 47‰ ▶ 서울지방병무청)
+  updateSteepLabels();
 }
 
 function showResultOverlay(kind) {
@@ -2762,6 +3973,28 @@ function updateMinimap(dt, time) {
   const s = MM.bgScale;
   ctx.drawImage(MM.bg, (vx0 - r.x0) * s, (vy0 - r.y0) * s, vw * s, vh * s, 0, 0, cw, ch);
 
+  // 2.5) 급경사 가속 구간 — 밝은 노란 강조선 + 내리막 방향 화살촉
+  if (STEEP.list.length) {
+    ctx.lineCap = 'round';
+    for (const sg of STEEP.list) {
+      const A = STATIONS[sg.from], B = STATIONS[sg.to];
+      if (!A || !B) continue;
+      const x1 = tx(A[0]), y1 = ty(A[1]), x2 = tx(B[0]), y2 = ty(B[1]);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)'; ctx.lineWidth = 6.5 * dpr; ctx.stroke();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3.0 * dpr; ctx.stroke();
+      // 내리막 방향(A→B) 화살촉
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const hs = 5.2 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(mx + Math.cos(ang) * hs, my + Math.sin(ang) * hs);
+      ctx.lineTo(mx + Math.cos(ang + 2.5) * hs, my + Math.sin(ang + 2.5) * hs);
+      ctx.lineTo(mx + Math.cos(ang - 2.5) * hs, my + Math.sin(ang - 2.5) * hs);
+      ctx.closePath(); ctx.fillStyle = '#fffbeb'; ctx.fill();
+    }
+  }
+
   const g = game.graph;
   const playing = game.state === State.PLAYING;
 
@@ -2838,6 +4071,25 @@ function updateMinimap(dt, time) {
     }
   }
 
+  // 5.5) 머리잡기 상대 기차 — 주황 화살표 (전체/주변 어느 쪽이든 화면 밖이면 가장자리에 고정)
+  if (game.selectedMode === 'headjump' && HJ.active && HJ.o) {
+    const o = HJ.o;
+    let x = tx(mmMapX(o.x)), y = ty(mmMapY(o.z));
+    const margin = 9 * dpr;
+    if (!inView(x, y, margin)) { const q = clampPt(x, y, margin); x = q[0]; y = q[1]; }
+    const ang = Math.atan2(Math.cos(o.heading), Math.sin(o.heading));
+    ctx.beginPath(); ctx.arc(x, y, 9 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.30)'; ctx.fill();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    const L2 = 8.6 * dpr, W2 = 5.6 * dpr;
+    ctx.beginPath();
+    ctx.moveTo(L2, 0); ctx.lineTo(-L2 * 0.72, W2); ctx.lineTo(-L2 * 0.3, 0); ctx.lineTo(-L2 * 0.72, -W2);
+    ctx.closePath();
+    ctx.fillStyle = '#fb923c'; ctx.fill();
+    ctx.lineWidth = 1.8 * dpr; ctx.strokeStyle = '#fff7ed'; ctx.stroke();
+    ctx.restore();
+  }
+
   // 6) 내 열차 — 진행 방향 화살표 (KTX 블루 / SRT 버건디 + 시안 테두리)
   {
     const px = tx(pmx), py = ty(pmy);
@@ -2879,6 +4131,12 @@ function bindHold(el, onDown, onUp) {
   el.addEventListener('lostpointercapture', end);
 }
 
+// 머리잡기에서는 HJ.p.input, AI 추격전에서는 game.input — 지금 플레이 중인 기차의 조작 상태
+function activeInput() {
+  if (game.selectedMode === 'headjump' && HJ.active && HJ.p) return HJ.p.input;
+  return game.input;
+}
+
 function bindInput() {
   ui.btnStart.addEventListener('click', startGame);
   ui.modeCards.forEach((el) => el.addEventListener('click', () => selectMode(el.dataset.mode)));
@@ -2886,32 +4144,54 @@ function bindInput() {
   ui.trainCards.forEach((el) => el.addEventListener('click', () => selectTrain(el.dataset.train)));
   ui.btnView.addEventListener('click', toggleView);
   ui.btnSwitch.addEventListener('click', () => toggleNextJunction(1));
-  bindHold(ui.btnFwd, () => { game.input.throttle = true; }, () => { game.input.throttle = false; });
-  bindHold(ui.btnBack, () => { game.input.brake = true; }, () => { game.input.brake = false; });
-  bindHold(ui.btnBoost, () => { game.input.boost = true; }, () => { game.input.boost = false; });
+  bindHold(ui.btnFwd, () => { activeInput().throttle = true; }, () => { activeInput().throttle = false; });
+  bindHold(ui.btnBack, () => { activeInput().brake = true; }, () => { activeInput().brake = false; });
+  bindHold(ui.btnBoost, () => { activeInput().boost = true; }, () => { activeInput().boost = false; });
+  // 머리잡기 메뉴·점프 버튼
+  ui.btnHjQuick.addEventListener('click', hjQuickMatch);
+  ui.btnHjPractice.addEventListener('click', hjStartPractice);
+  ui.btnHjCreate.addEventListener('click', () => hjCreateRoom());
+  ui.btnHjJoin.addEventListener('click', () => hjJoinRoom());
+  ui.btnHjCancel.addEventListener('click', hjCancelWait);
+  ui.btnHjMenuBack.addEventListener('click', showModeStep);
+  ui.btnHjRematch.addEventListener('click', hjRematch);
+  ui.btnHjResultMenu.addEventListener('click', hjBackToMenu);
+  ui.hjTrains.forEach((el) => el.addEventListener('click', () => selectTrain(el.dataset.hjTrain)));
+  if (ui.hjRoomInput) ui.hjRoomInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); if ((ui.hjRoomInput.value || '').trim()) hjJoinRoom(); }
+  });
+  if (ui.btnJump) ui.btnJump.addEventListener('pointerdown', (e) => { e.preventDefault(); hjPlayerJump(); });
 
   window.addEventListener('keydown', (e) => {
     const code = e.code;
-    if (code === 'Space' || code === 'KeyW' || code === 'KeyS' || code === 'KeyQ' || code === 'KeyV' || code === 'KeyC' || code === 'ArrowUp' || code === 'ArrowDown') e.preventDefault();
+    const hj = game.selectedMode === 'headjump' && game.state === State.PLAYING;
+    if (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyW' || code === 'KeyS' || code === 'KeyQ' || code === 'KeyV' || code === 'KeyC' || code === 'ArrowUp' || code === 'ArrowDown') e.preventDefault();
     if (e.repeat) return;
     if (game.state !== State.PLAYING) {
       if (code === 'Enter' && !ui.btnStart.disabled) { /* 오버레이에서는 버튼 클릭으로 시작 */ }
       return;
     }
-    if (code === 'KeyW' || code === 'ArrowUp') game.input.throttle = true;
-    else if (code === 'KeyS' || code === 'ArrowDown') game.input.brake = true;
-    else if (code === 'Space') game.input.boost = true;
+    if (code === 'KeyW' || code === 'ArrowUp') activeInput().throttle = true;
+    else if (code === 'KeyS' || code === 'ArrowDown') activeInput().brake = true;
+    else if (code === 'Space') {
+      if (hj) hjPlayerJump();        // 머리잡기: Space = 점프
+      else activeInput().boost = true;   // AI 추격전: 기존대로 Space = 부스터
+    }
+    else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (hj) activeInput().boost = true; }   // 머리잡기: Shift = 부스터
     else if (code === 'KeyQ') toggleNextJunction(e.shiftKey ? -1 : 1);
     else if (code === 'KeyV' || code === 'KeyC') toggleView();
   });
   window.addEventListener('keyup', (e) => {
     const code = e.code;
-    if (code === 'KeyW' || code === 'ArrowUp') game.input.throttle = false;
-    else if (code === 'KeyS' || code === 'ArrowDown') game.input.brake = false;
-    else if (code === 'Space') game.input.boost = false;
+    const hj = game.selectedMode === 'headjump' && game.state === State.PLAYING;
+    if (code === 'KeyW' || code === 'ArrowUp') activeInput().throttle = false;
+    else if (code === 'KeyS' || code === 'ArrowDown') activeInput().brake = false;
+    else if (code === 'Space') { if (!hj) activeInput().boost = false; }
+    else if (code === 'ShiftLeft' || code === 'ShiftRight') { if (hj) activeInput().boost = false; }
   });
   window.addEventListener('blur', () => {
     game.input.throttle = false; game.input.brake = false; game.input.boost = false;
+    if (HJ.p && HJ.p.input) { HJ.p.input.throttle = false; HJ.p.input.brake = false; HJ.p.input.boost = false; }
   });
 
   // 캔버스 드래그(회전)·핀치·휠(줌)
@@ -2982,7 +4262,13 @@ function animate(nowMs) {
     toastTimer -= dt;
     if (toastTimer <= 0) ui.toast.classList.remove('show');
   }
-  if (game.state === State.PLAYING) updatePlaying(dt);
+  // 급경사(급구배) 셰브론 스트립 — 내리막 방향으로 흐르게 + 발그스름한 펄스
+  if (STEEP.tex) STEEP.tex.offset.x -= dt * 1.35;
+  if (STEEP.mat) STEEP.mat.opacity = 0.82 + 0.18 * Math.sin(time * 4.2);
+  if (game.state === State.PLAYING) {
+    if (game.selectedMode === 'headjump' && HJ.active) updateHeadjump(dt);
+    else updatePlaying(dt);
+  }
 
   waterUniforms.uTime.value = time;
   animateMarker(time);
@@ -2993,7 +4279,10 @@ function animate(nowMs) {
   updateBranchViz(dt, time);
   updateLabels(dt);
   syncBranchHud(false);
-  if (game.state === State.PLAYING) syncHud();
+  if (game.state === State.PLAYING) {
+    if (game.selectedMode === 'headjump' && HJ.active) syncHjHud();
+    else syncHud();
+  }
   updateMinimap(dt, time);
   renderer.render(scene, camera);
 }
@@ -3002,10 +4291,13 @@ function boot() {
   initRenderer();
   initSkyAndLights();
   staticGraph = buildMetroGraph();
+  initSteepGrades();
   buildWorld();
+  buildSteepStrips();
   GLOW_TEX = makeGlowTexture();
   markerGroup = createGoldenMarker();
   scene.add(markerGroup);
+  HJ.beacon = createOppBeacon();
 
   game = createGameState();
   initUi();
@@ -3028,7 +4320,10 @@ function boot() {
     selectMode,
     showModeStep,
     selectTrain,
-    setInput(name, value) { if (name in game.input) game.input[name] = !!value; },
+    setInput(name, value) {
+      if (name in game.input) game.input[name] = !!value;
+      if (HJ.active && HJ.p && HJ.p.input && (name in HJ.p.input)) HJ.p.input[name] = !!value;
+    },
     toggleView,
     toggleJunction() { toggleNextJunction(1); },
     // 검증용: 현재 다가오는 분기 상태(후보 선로·선택·HUD·이름표)
@@ -3055,10 +4350,52 @@ function boot() {
       computeTrainPos(p);
       game.branchChoices.clear();
       game.distFieldTimer = 0;
-      initTrail();
+      STEEP.lastToastKey = '';
+      if (game.selectedMode === 'headjump' && HJ.p === p) {
+        HJ.p.jumpT = -1; HJ.p.y = 0;
+        hjInitTrail(HJ.p);
+        hjUpdateConsist(HJ.p);
+      } else initTrail();
       return true;
     },
     debugCollect() { if (game.state === State.PLAYING && game.carPickupNode) gainCar(game.carPickupNode); },
+    // ---- 머리잡기(1:1 온라인 PvP · AI 연습 · 급경사) 검증 훅 ----
+    hjStartPractice, hjQuickMatch, hjCreateRoom, hjJoinRoom, hjJump: hjPlayerJump, hjRematch, hjBackToMenu,
+    hjCancelWait, hjBackToMenuStep: showModeStep, hjStep: showHeadjumpStep,
+    hj() {
+      if (!HJ.p) return { active: HJ.active, mode: HJ.mode, roundState: HJ.roundState, wsOpen: HJ.wsOpen, room: HJ.room };
+      const p = HJ.p, o = HJ.o, g = game.graph;
+      return {
+        active: HJ.active, mode: HJ.mode, roundState: HJ.roundState, round: HJ.round, room: HJ.room, seat: HJ.seat,
+        opponentName: HJ.opponentName, course: HJ.courseName, wsState: HJ.ws ? HJ.ws.readyState : -1,
+        y: +p.y.toFixed(2), jumpT: +p.jumpT.toFixed(3), jumping: p.jumpT >= 0, jumps: HJ.jumps,
+        jumpPeak: +p.jumpPeak.toFixed(2), jumpMul: p.jumpMul,
+        carsY: p.meshes.map((m, i) => +(m.position.y - TRACK_Y).toFixed(2)),
+        oppY: o ? +o.y.toFixed(2) : null,
+        oppCarsY: o ? o.meshes.map((m) => +(m.position.y - TRACK_Y).toFixed(2)) : null,
+        oppDist: o ? +Math.hypot(o.x - p.x, o.z - p.z).toFixed(1) : null,
+        x: +p.x.toFixed(1), z: +p.z.toFixed(1), speedKmh: +(Math.abs(p.velocity) / SPEED_SCALE).toFixed(1),
+        fuel: +p.fuel.toFixed(1), boost: +p.boostEnergy.toFixed(1),
+        from: g ? g.nodes[p.from].label : '', to: g ? g.nodes[p.to].label : '',
+        gradeP: p.gradeP, speedMul: p.grade ? p.grade.speedMul : 1, jumpBonusMul: p.grade ? p.grade.jumpMul : 1,
+        result: HJ.result, sentStates: HJ.sentStates, recvStates: HJ.recvStates,
+        beaconVisible: !!(HJ.beacon && HJ.beacon.visible)
+      };
+    },
+    steep() {
+      const p = game.player;
+      const info = { count: STEEP.list.length, gray: STEEP.list.map((s) => ({ from: s.from, to: s.to, p: s.p })) };
+      if (p && game.graph) {
+        const gp = steepPermille(p.from, p.to, p.velocity);
+        const m = steepMultipliers(gp);
+        info.now = { from: game.graph.nodes[p.from].label, to: game.graph.nodes[p.to].label, p: gp, dir: m.dir, speedMul: m.speedMul, accelMul: m.accelMul, jumpMul: m.jumpMul };
+      }
+      info.badge = ui.steepBadge ? { hidden: ui.steepBadge.classList.contains('hidden'), cls: ui.steepBadge.className, text: ui.steepBadge.textContent } : null;
+      info.toast = ui.toast ? { show: ui.toast.classList.contains('show'), cls: ui.toast.className, text: ui.toast.textContent } : null;
+      info.labels = (ui.steepLabels || []).filter((el) => el.style.display !== 'none').map((el) => el.textContent);
+      info.toastKey = STEEP.lastToastKey;
+      return info;
+    },
     // 검증용: 미니맵 상태(모드·확대·카드/캔버스 영역·각 마커의 캔버스 픽셀 좌표)
     minimap() {
       const rectOf = (el) => { if (!el) return null; const b = el.getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), r: Math.round(b.right), b: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
