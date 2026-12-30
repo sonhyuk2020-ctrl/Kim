@@ -2639,7 +2639,7 @@ const HJ = {
   room: null, seat: 1, opponentName: '상대', oppTrainKey: 'srt',
   round: 0, courseName: '',
   p: null, o: null,
-  oppNet: null, netTimer: 0, netInterval: null, sentStates: 0, recvStates: 0,
+  oppNet: null, netTimer: 0, netInterval: null, sentStates: 0, recvStates: 0, lastRecvAt: 0,
   bounceUntil: 0, result: null, rematchRequested: false, oppRematch: false,
   ai: { field: null, fieldTarget: -1, fieldTimer: 0, jumpCooldown: 0, dodgeCooldown: 0, nextJumpTtc: 0.34 },
   beacon: null, now: 0, jumps: 0
@@ -2958,6 +2958,13 @@ function hjOnState(m) {
 }
 function hjSendStateNow() {
   if (HJ.mode !== 'online' || HJ.roundState !== 'playing' || !HJ.ws || HJ.ws.readyState !== 1 || !HJ.p) return;
+  // 서버·상대가 끊겨 6.5초 넘게 아무 메시지도 못 받으면 연결 끊김 처리(프록시가 close 를 늦게 넘겨도)
+  if (performance.now() / 1000 - (HJ.lastRecvAt || 0) > 6.5) {
+    hjStopNetLoop();
+    hjCloseWs(false);
+    hjShowNotice('연결이 끊겼습니다', '상대 또는 서버와의 연결이 끊어졌습니다. 머리잡기 메뉴에서 다시 매칭해 주세요.', { rematch: false });
+    return;
+  }
   const p = HJ.p, g = game.graph;
   try {
     HJ.ws.send(JSON.stringify({
@@ -3132,6 +3139,7 @@ function hjStartRound(start, starts, seat) {
   if (ui.boostKeyHint) ui.boostKeyHint.textContent = 'Shift';
   updateBadge();
   hjUpdateConsist(HJ.p); hjUpdateConsist(HJ.o);
+  HJ.lastRecvAt = performance.now() / 1000;
   if (HJ.mode === 'online') hjStartNetLoop(); else hjStopNetLoop();
   syncHjHud();
   layoutMinimap();
@@ -3267,6 +3275,7 @@ function hjEnsureWs() {
 }
 function hjOnMessage(m) {
   if (!m || typeof m !== 'object') return;
+  HJ.lastRecvAt = performance.now() / 1000;
   const t = m.type;
   if (t === 'hello') { HJ.clientId = m.id; return; }
   if (t === 'queued') {
