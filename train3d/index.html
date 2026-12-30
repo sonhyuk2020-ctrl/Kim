@@ -43,7 +43,7 @@
     화면 하단 버튼(전진/후진/분기/부스터)은 터치 기기용.
 
   게임 규칙 (2D 기차게임에서 확정된 규칙 그대로)
-    · 시작 화면에서 KTX(빠름·연료통 큼) / SRT(가속·연비 좋음) 선택.
+    · 시작 화면에서 모드 선택(AI 추격전 / 개발중 2종) → KTX·SRT 선택 → 출발.
     · 연료는 "이동한 거리"에 비례해서만 소모된다(정차 중에는 0). 부스터 사용 중에는 배율만큼 더 소모.
       환승역(분기점, 이웃 3개 이상) 또는 주요역을 통과하면 연료 +32 보급.
     · 서울 주요역에 하나씩 나타나는 "황금 열차량"을 먹을 때마다 실제 3D 편성 뒤에
@@ -256,6 +256,27 @@
   .result .cell b { display: block; font-size: clamp(15px, 2.4vw, 20px); color: #fde68a; }
   .result .cell span { font-size: 11px; color: #94a3b8; }
 
+  .step-label { font-size: 12px; letter-spacing: 2px; color: #7dd3fc; font-weight: 900; margin: 10px 0 8px; }
+  .mode-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0 16px; }
+  .mode-card {
+    position: relative; text-align: left; border-radius: 18px; padding: 18px 16px; border: 2px solid rgba(148, 163, 184, .35);
+    background: linear-gradient(160deg, rgba(30, 41, 59, .92), rgba(15, 23, 42, .94)); color: #f8fafc; cursor: pointer;
+    transition: transform .15s, border-color .15s, box-shadow .15s; overflow: hidden; font-family: inherit; min-height: 150px;
+  }
+  .mode-card:hover:not(:disabled) { transform: translateY(-2px); border-color: #fbbf24; box-shadow: 0 10px 34px rgba(251, 191, 36, .24); }
+  .mode-card .mode-icon { font-size: 30px; line-height: 1; margin-bottom: 12px; }
+  .mode-card h3 { font-size: clamp(20px, 3vw, 27px); font-weight: 900; margin-bottom: 7px; }
+  .mode-card p { font-size: 12.5px; color: #cbd5e1; line-height: 1.5; }
+  .mode-card .mode-status { display: inline-block; margin-top: 13px; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 900; color: #241700; background: #fbbf24; }
+  .mode-card.locked { cursor: not-allowed; opacity: .58; filter: grayscale(.35); }
+  .mode-card.locked .mode-status { color: #cbd5e1; background: rgba(100, 116, 139, .55); }
+  .menu-step.hidden { display: none; }
+  .back-btn {
+    display: block; margin: 0 auto 10px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(125, 211, 252, .65); background: rgba(15, 23, 42, .78); color: #bae6fd;
+    font-family: inherit; font-size: 13px; font-weight: 800;
+  }
+  .back-btn:hover { background: rgba(14, 116, 144, .45); }
   .picker { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 16px; }
   .train-card {
     position: relative; text-align: left; border-radius: 18px; padding: 14px 14px 12px 20px; border: 2px solid rgba(148, 163, 184, .35);
@@ -316,6 +337,8 @@
     .mm-tab { font-size: 9.5px; padding: 3px 6px; }
   }
   @media (max-width: 640px) {
+    .mode-picker { grid-template-columns: 1fr; }
+    .mode-card { min-height: 0; }
     .picker { grid-template-columns: 1fr; }
     .result { grid-template-columns: repeat(2, 1fr); }
     .panel h1 { letter-spacing: -1px; }
@@ -422,6 +445,32 @@
       <div class="cell"><b id="resSwitch">0회</b><span>분기 전환</span></div>
       <div class="cell"><b id="resBest">--</b><span>최고 기록</span></div>
     </div>
+    <section id="modeStep" class="menu-step" aria-label="게임 모드 선택">
+      <div class="step-label">STEP 1 · 게임 모드 선택</div>
+      <div class="mode-picker">
+        <button class="mode-card" data-mode="ai-chase" type="button">
+          <div class="mode-icon">🚄</div>
+          <h3>AI 추격전</h3>
+          <p>서울 350역을 달리며 황금 열차량 5량을 모으고 AI 추격 열차를 따돌리는 생존 추격전</p>
+          <span class="mode-status">플레이 가능</span>
+        </button>
+        <button class="mode-card locked" data-mode="coming-soon-1" type="button" disabled aria-disabled="true">
+          <div class="mode-icon">🛠️</div>
+          <h3>머리잡기</h3>
+          <p>새로운 게임 모드를 준비하고 있습니다.</p>
+          <span class="mode-status">개발중</span>
+        </button>
+        <button class="mode-card locked" data-mode="coming-soon-2" type="button" disabled aria-disabled="true">
+          <div class="mode-icon">🛠️</div>
+          <h3>개발중</h3>
+          <p>새로운 게임 모드를 준비하고 있습니다.</p>
+          <span class="mode-status">개발중</span>
+        </button>
+      </div>
+    </section>
+    <section id="trainStep" class="menu-step hidden" aria-label="기차 선택">
+      <div class="step-label">STEP 2 · 기차 선택</div>
+      <button id="btnBackToMode" class="back-btn" type="button">← 모드 다시 고르기</button>
     <div class="picker">
       <button class="train-card ktx selected" data-train="ktx" type="button">
         <span class="stripe"></span>
@@ -459,6 +508,7 @@
       <li>환승역·주요역 통과 시 연료 보급</li>
       <li>황금 열차량 5량 수집 시 승리</li>
     </ul>
+    </section>
   </div>
 </div>
 
@@ -1500,6 +1550,8 @@ function createGameState() {
   const best = parseFloat(safeStorageGet(CONFIG.storageBestKey) || '0') || 0;
   return {
     state: State.MENU,
+    selectedMode: null,
+    menuStep: 'mode',
     selectedTrain: TRAINS[saved] ? saved : 'ktx',
     graph: null,
     elapsedSec: 0, switchCount: 0, nearMissCount: 0, nearMissCooldown: 0,
@@ -2336,6 +2388,10 @@ function initUi() {
   ui.resSwitch = document.getElementById('resSwitch');
   ui.resBest = document.getElementById('resBest');
   ui.btnStart = document.getElementById('btnStart');
+  ui.modeStep = document.getElementById('modeStep');
+  ui.trainStep = document.getElementById('trainStep');
+  ui.modeCards = Array.from(document.querySelectorAll('.mode-card'));
+  ui.btnBackToMode = document.getElementById('btnBackToMode');
   ui.btnView = document.getElementById('btnView');
   ui.btnFwd = document.getElementById('btnFwd');
   ui.btnBack = document.getElementById('btnBack');
@@ -2370,6 +2426,29 @@ function showToast(text) {
 }
 let toastTimer = 0;
 
+function showModeStep() {
+  game.menuStep = 'mode';
+  ui.modeStep.classList.remove('hidden');
+  ui.trainStep.classList.add('hidden');
+  ui.resultGrid.classList.add('hidden');
+  ui.kicker.textContent = 'SEOUL METRO SURVIVAL · 3D';
+  ui.title.innerHTML = '기차게임 <span>3D</span>';
+  ui.sub.textContent = '먼저 게임 모드를 골라주세요.';
+  ui.btnStart.textContent = '출발하기 ▶';
+}
+function showTrainStep() {
+  game.menuStep = 'train';
+  ui.modeStep.classList.add('hidden');
+  ui.trainStep.classList.remove('hidden');
+}
+function selectMode(id) {
+  if (id !== 'ai-chase') return;
+  game.selectedMode = id;
+  ui.kicker.textContent = 'AI 추격전 · SEOUL METRO SURVIVAL';
+  ui.title.innerHTML = 'AI <span>추격전</span>';
+  ui.sub.textContent = '서울 350역, 한강과 여의도 국회의사당을 지나 빛나는 황금 열차량 5량을 모아라';
+  showTrainStep();
+}
 function selectTrain(id) {
   if (!TRAINS[id]) return;
   game.selectedTrain = id;
@@ -2482,6 +2561,7 @@ function updateLabels(dt) {
 function showResultOverlay(kind) {
   document.body.classList.add('in-menu');
   ui.overlay.classList.remove('hidden');
+  showTrainStep();
   if (kind === 'win') {
     ui.kicker.textContent = 'MISSION COMPLETE · VICTORY';
     ui.title.innerHTML = '승리! <span>황금 열차량 5량</span> 확보';
@@ -2502,6 +2582,7 @@ function showResultOverlay(kind) {
 }
 
 function startGame() {
+  if (game.selectedMode !== 'ai-chase') { showModeStep(); return; }
   resetWorld();
   game.state = State.PLAYING;
   toastTimer = 0;
@@ -2800,6 +2881,8 @@ function bindHold(el, onDown, onUp) {
 
 function bindInput() {
   ui.btnStart.addEventListener('click', startGame);
+  ui.modeCards.forEach((el) => el.addEventListener('click', () => selectMode(el.dataset.mode)));
+  ui.btnBackToMode.addEventListener('click', showModeStep);
   ui.trainCards.forEach((el) => el.addEventListener('click', () => selectTrain(el.dataset.train)));
   ui.btnView.addEventListener('click', toggleView);
   ui.btnSwitch.addEventListener('click', () => toggleNextJunction(1));
@@ -2930,6 +3013,7 @@ function boot() {
   initMinimap();
   updateBadge();
   selectTrain(game.selectedTrain);
+  showModeStep();
   document.body.classList.add('in-menu');
 
   // 시작 화면 카메라 초기 위치 (여의도 국회의사당·한강을 도는 궤도)
@@ -2941,6 +3025,8 @@ function boot() {
   window.__train3d = {
     get game() { return game; },
     start: startGame,
+    selectMode,
+    showModeStep,
     selectTrain,
     setInput(name, value) { if (name in game.input) game.input[name] = !!value; },
     toggleView,
@@ -3004,7 +3090,7 @@ function boot() {
     },
     info() {
       return {
-        state: game.state, train: game.selectedTrain, cars: game.collectedCars,
+        state: game.state, mode: game.selectedMode, menuStep: game.menuStep, train: game.selectedTrain, cars: game.collectedCars,
         fuel: game.fuel, boost: game.boostEnergy, elapsed: game.elapsedSec,
         player: { x: game.player.x, z: game.player.z, speedKmh: Math.abs(game.player.velocity) / SPEED_SCALE },
         target: game.carPickupNode ? game.carPickupNode.label : null,
