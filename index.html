@@ -7,13 +7,13 @@
 <title>주식앱 · 미국 전 상장사 실적·밸류에이션</title>
 <meta name="description" content="주식앱 — 미국 전 상장사·유럽 명품주 실적·밸류에이션과 나스닥 스크리너. 티커 하나로 5개년 실적표, 손익 흐름도, PER·PSR·FCF 밸류에이션 밴드까지.">
 <meta property="og:title" content="주식앱 — 미국·유럽 기업 실적·밸류에이션 & 스크리너">
-<meta property="og:description" content="미국 전 상장사·유럽 명품주를 티커 하나로: 5개년 실적표, 손익 흐름도, PER·PSR·FCF 밸류에이션 밴드, 나스닥 스크리너 7,017종목까지 한 화면에.">
+<meta property="og:description" content="미국 전 상장사·유럽 명품주를 티커 하나로: 5개년 실적표, 손익 흐름도, PER·PSR·FCF 밸류에이션 밴드, 나스닥 스크리너 6,999종목까지 한 화면에.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://finviz-tool.onrender.com/">
 <meta property="og:site_name" content="주식앱">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="주식앱 — 미국·유럽 기업 실적·밸류에이션 & 스크리너">
-<meta name="twitter:description" content="미국 전 상장사·유럽 명품주를 티커 하나로: 5개년 실적표, 손익 흐름도, PER·PSR·FCF 밸류에이션 밴드, 나스닥 스크리너 7,017종목까지 한 화면에.">
+<meta name="twitter:description" content="미국 전 상장사·유럽 명품주를 티커 하나로: 5개년 실적표, 손익 흐름도, PER·PSR·FCF 밸류에이션 밴드, 나스닥 스크리너 6,999종목까지 한 화면에.">
 <style>
 :root{
   --bg:#f4f6f9; --card:#ffffff; --line:#e5e9f0; --line2:#eef1f6;
@@ -383,7 +383,7 @@ select.sel{height:32px;border:1px solid var(--line);border-radius:9px;background
     <div class="notice" id="notice"></div>
     <section class="thead" id="thead"></section>
     <nav class="tabs" id="tabs">
-      <button data-tab="screener"><span class="tl">📋 스크리너</span><span class="ts">📋 스크리너</span> <span class="cntc" id="scrN">(7,017)</span></button>
+      <button data-tab="screener"><span class="tl">📋 스크리너</span><span class="ts">📋 스크리너</span> <span class="cntc" id="scrN">(6,999)</span></button>
       <button data-tab="sankey"><span class="tl">손익 흐름도</span><span class="ts">손익 흐름</span></button>
       <button data-tab="table"><span class="tl">5개년 실적 표</span><span class="ts">실적표</span></button>
       <button data-tab="bars"><span class="tl">실적 그래프</span><span class="ts">그래프</span></button>
@@ -1785,7 +1785,7 @@ function scrRender(){
   if(!tb) return;
   if(SCR.state==='idle' || SCR.state==='loading'){
     th.innerHTML = '';
-    tb.innerHTML = '<tr><td style="text-align:center;padding:30px 12px;color:#64748b">스크리너 7,017개 불러오는 중…</td></tr>';
+    tb.innerHTML = '<tr><td style="text-align:center;padding:30px 12px;color:#64748b">스크리너 6,999개 불러오는 중…</td></tr>';
     pg.innerHTML = ''; return;
   }
   if(SCR.state==='err'){
